@@ -3,3 +3,6 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - "@byo-oss/*"
   - "@wraps.dev/email@0.15.1"
+# mailauth 8.2.0 pins fast-xml-parser 5.12.0 exactly; GHSA-7cfw-w2rf-f3jc
+overrides:
+  fast-xml-parser: "^5.12.1"
