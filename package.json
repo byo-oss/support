@@ -38,6 +38,11 @@
       "import": "./dist/s3.js",
       "require": "./dist/s3.cjs"
     },
+    "./notifications": {
+      "types": "./dist/notifications.d.ts",
+      "import": "./dist/notifications.js",
+      "require": "./dist/notifications.cjs"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing.js"

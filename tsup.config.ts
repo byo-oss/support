@@ -11,6 +11,9 @@ const external = [
   "vitest",
   "mailauth",
   "postal-mime",
+  // a devDependency (tests only): never bundled, so a stray import shows up
+  // in the dist scan instead of being inlined
+  "@byo-oss/notifications",
 ];
 
 export default defineConfig([
@@ -20,6 +23,7 @@ export default defineConfig([
       client: "src/client.ts",
       wraps: "src/wraps.ts",
       s3: "src/s3.ts",
+      notifications: "src/notifications/index.ts",
     },
     format: ["esm", "cjs"],
     dts: true,
