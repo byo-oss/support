@@ -121,6 +121,18 @@ async function scenario() {
   });
   const after = await customerView(w.customer);
 
+  // a second note that also solves the ticket: its status change is an event
+  // the customer-side can be told about, so it must not carry the note's id
+  const { message: solvingNote } = await auth.api.replyAsSupportAgent({
+    body: {
+      ticketId: ticket.id,
+      body: SECRET.body,
+      internal: true,
+      status: "solved",
+    },
+    headers: member.headers,
+  });
+
   // send what is due: the public reply goes out, the note must not, even with
   // a delivery row for it (as if `enqueueReply` had let it through)
   const rt = await authRuntime(auth, "note-leaks.test");
@@ -160,7 +172,16 @@ async function scenario() {
     }
   }
 
-  return { ...s, ticket, note, attachmentId, before, after, wireBodies };
+  return {
+    ...s,
+    ticket,
+    note,
+    solvingNote,
+    attachmentId,
+    before,
+    after,
+    wireBodies,
+  };
 }
 
 describe("internal notes never leave toward a customer", () => {
@@ -225,10 +246,7 @@ describe("internal notes never leave toward a customer", () => {
       Object.values(s.w.agents).map((agent) => agent.user.id),
     );
     const aboutNote = s.events.filter(
-      (e) =>
-        e.type === "support.note.added" ||
-        e.data.messageId === s.note.id ||
-        e.data.kind === "note",
+      (e) => e.data.messageId === s.note.id || e.data.kind === "note",
     );
     expect(aboutNote.map((e) => e.type).sort()).toEqual([
       "support.agent.mentioned",
@@ -240,6 +258,22 @@ describe("internal notes never leave toward a customer", () => {
       if (event.userId) expect(staffIds.has(event.userId)).toBe(true);
       expect(staffIds.has(event.actorId as string)).toBe(true);
     }
+  });
+
+  it("a note that solves the ticket still emits status_changed, with no note id on any event for the customer", async () => {
+    const s = await scenario();
+    const solved = s.events.filter(
+      (e) =>
+        e.type === "support.ticket.status_changed" && e.data.to === "solved",
+    );
+    expect(solved).toHaveLength(1);
+    expect(solved[0]?.userId).toBe(s.w.customer.user.id);
+    const customerAddressed = s.events.filter(
+      (e) => e.userId === s.w.customer.user.id,
+    );
+    expect(customerAddressed.length).toBeGreaterThan(0);
+    expect(JSON.stringify(customerAddressed)).not.toContain(s.solvingNote.id);
+    expect(JSON.stringify(customerAddressed)).not.toContain(s.note.id);
   });
 
   it("reaches no customer through a handler that fans every event out by organization and userId", async () => {

@@ -464,6 +464,7 @@ describe("status transitions", () => {
           ticketId: ticket.id,
           from,
           to,
+          messageId: result.message.id,
           visibility: ticket.visibility,
         });
       });

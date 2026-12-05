@@ -30,7 +30,7 @@ export type SupportEventType = (typeof SUPPORT_EVENT_TYPES)[number];
  * | type | userId | data (plus `visibility`) |
  * |---|---|---|
  * | `support.ticket.created` | requester | `{ ticketId, number, channel }` |
- * | `support.ticket.status_changed` | requester | `{ ticketId, from, to }` |
+ * | `support.ticket.status_changed` | requester | `{ ticketId, from, to }`, plus `messageId` when an agent reply caused it (never a note) |
  * | `support.ticket.assigned` | new assignee | `{ ticketId, from, to }` (user ids or null) |
  * | `support.ticket.merged` | requester | `{ ticketId, sourceId, targetId }` (subject = target) |
  * | `support.customer.replied` | requester | `{ ticketId, messageId, channel }` |

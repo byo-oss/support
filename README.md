@@ -566,7 +566,7 @@ Events fire after the write commits. Endpoint writes don't join a caller's trans
 | Event | `userId` | `data` (plus `visibility`) |
 |---|---|---|
 | `support.ticket.created` | requester | `{ ticketId, number, channel }` |
-| `support.ticket.status_changed` | requester | `{ ticketId, from, to }` |
+| `support.ticket.status_changed` | requester | `{ ticketId, from, to }`, plus `messageId` when an agent reply caused the change (never a note) |
 | `support.ticket.assigned` | the new assignee (absent when unassigned) | `{ ticketId, from, to }` |
 | `support.ticket.merged` | requester | `{ ticketId, sourceId, targetId }` (subject is the target) |
 | `support.customer.replied` | requester | `{ ticketId, messageId, channel }` |

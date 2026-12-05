@@ -307,6 +307,7 @@ export async function addMessage(
       actorId: input.actorId,
       authorType,
       channel: input.channel,
+      replyMessageId: agentMessage && isReply ? message.id : undefined,
     });
   }
 
@@ -359,7 +360,8 @@ export async function addMessage(
  * (`{ type: "status", from, to }`, `authorType` and `channel` as given,
  * `channel` defaulting to `"web"`; `addMessage` passes its message's, so an
  * email reply's status change is on `email`) and emits
- * `support.ticket.status_changed`. Same status: no write, no event. Does not
+ * `support.ticket.status_changed` (with `messageId` only when `replyMessageId`,
+ * an agent reply's id, is given). Same status: no write, no event. Does not
  * check who may make the change.
  */
 export async function applyStatus(
@@ -371,6 +373,8 @@ export async function applyStatus(
     authorType: AuthorType;
     /** What caused the change. @default "web" */
     channel?: TicketChannel;
+    /** The agent reply that caused the change; goes on the event as `messageId`. Never a note's id. */
+    replyMessageId?: string;
   },
 ): Promise<SupportTicketRow> {
   const { ticket, to } = input;
@@ -412,7 +416,12 @@ export async function applyStatus(
     ticketEvent("support.ticket.status_changed", next, {
       actorId: input.actorId,
       userId: next.userId,
-      data: { ticketId: next.id, from, to },
+      data: {
+        ticketId: next.id,
+        from,
+        to,
+        ...(input.replyMessageId ? { messageId: input.replyMessageId } : {}),
+      },
     }),
   );
   return next;
