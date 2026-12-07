@@ -2,7 +2,3 @@ allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
   - "@byo-oss/*"
-overrides:
-  "@byo-oss/core": "file:./.tarballs/byo-oss-core-0.2.0.tgz"
-  "@byo-oss/mailer": "file:./.tarballs/byo-oss-mailer-0.2.0.tgz"
-  "@byo-oss/support": "file:./.tarballs/byo-oss-support-0.6.0.tgz"
