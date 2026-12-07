@@ -1,6 +1,6 @@
 {
   "name": "@byo-oss/support",
-  "version": "0.6.0-rc.3",
+  "version": "0.6.0-rc.4",
   "description": "A better-auth plugin for customer support: tickets, replies and attachments in your own database.",
   "license": "MIT",
   "author": "Jarod Stewart",

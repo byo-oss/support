@@ -225,12 +225,14 @@ export type SupportNotificationHandlerOptions = {
    * the event's render or recipient lookup (`userId` undefined). An entry
    * from `recipients()` that isn't a non-empty string is skipped and reported
    * here too (`userId` undefined, the value in the message). Other
-   * recipients are still notified. @default console.error
+   * recipients are still notified. A `recipients()` result that isn't an
+   * array sends nothing and is reported once. It may be async: it is awaited. If it
+   * throws or rejects, both errors go to `console.error`. @default console.error
    */
   onError?: (
     error: unknown,
     context: { event: ByoEvent; userId: string | undefined },
-  ) => void;
+  ) => void | Promise<void>;
 };
 
 /** Who gets each event's notice; events not listed get none. */
@@ -288,10 +290,10 @@ export function supportNotificationHandler(
       error,
     );
   // never throws: a broken `onError` must not skip the remaining recipients
-  const report = (error: unknown, event: ByoEvent, userId?: string) => {
+  const report = async (error: unknown, event: ByoEvent, userId?: string) => {
     if (!options.onError) return fallback(error, event, userId);
     try {
-      options.onError(error, { event, userId });
+      await options.onError(error, { event, userId });
     } catch (onErrorFailure) {
       fallback(onErrorFailure, event, userId);
       fallback(error, event, userId);
@@ -302,10 +304,20 @@ export function supportNotificationHandler(
   const staff = async (event: ByoEvent): Promise<Recipient[]> => {
     if (recipients) {
       const ids = new Set<string>();
-      for (const id of await recipients(event)) {
+      const result: unknown = await recipients(event);
+      if (!Array.isArray(result)) {
+        await report(
+          new Error(
+            `${PREFIX} supportNotificationHandler: recipients returned ${shown(result)}, not an array of user ids; nothing was sent.`,
+          ),
+          event,
+        );
+        return [];
+      }
+      for (const id of result) {
         if (typeof id === "string" && id !== "") ids.add(id);
         else
-          report(
+          await report(
             new Error(
               `${PREFIX} supportNotificationHandler: recipients returned ${shown(id)}, not a user id; skipped it.`,
             ),
@@ -369,7 +381,7 @@ export function supportNotificationHandler(
       if (!content) return;
       to = await recipientsFor(audience, event);
     } catch (error) {
-      report(error, event);
+      await report(error, event);
       return;
     }
     const { title, body, href, data } = content;
@@ -386,7 +398,7 @@ export function supportNotificationHandler(
           },
         });
       } catch (error) {
-        report(error, event, recipient.userId);
+        await report(error, event, recipient.userId);
       }
     }
   };

@@ -218,6 +218,27 @@ describe("new tickets and customer replies go to support's agents", () => {
     ]);
   });
 
+  it("sends nothing and reports once when recipients() doesn't return an array", async () => {
+    const failures: { message: string; userId?: string }[] = [];
+    const s = await setup({
+      handler: {
+        recipients: (async () => s.world.outsider.user.id) as never,
+        onError: (error, { userId }) =>
+          void failures.push({ message: (error as Error).message, userId }),
+      },
+    });
+    await openTicket(s);
+    expect(s.of("support.ticket.created")).toStrictEqual([]);
+    expect(failures).toStrictEqual([
+      {
+        message: expect.stringMatching(
+          /^\[@byo-oss\/support\] .*recipients returned .*not an array of user ids/,
+        ),
+        userId: undefined,
+      },
+    ]);
+  });
+
   it.each([
     ["null", null],
     ["unset", undefined],
@@ -730,6 +751,36 @@ describe("failures", () => {
     expect(
       consoleError.mock.calls.some((call) =>
         String(call[0]).startsWith("[@byo-oss/support]"),
+      ),
+    ).toBe(true);
+  });
+
+  it("an async onError that rejects doesn't stop the other recipients, and falls back to console.error", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const s = await setup({
+      failFor: (world) => [world.agents.admin.user.id],
+      handler: {
+        onError: async () => {
+          throw new Error("onError rejected");
+        },
+      },
+    });
+    await openTicket(s);
+    expect(s.of("support.ticket.created")).toHaveLength(AGENT_ROLES.length - 1);
+    expect(
+      consoleError.mock.calls.some(
+        (call) =>
+          String(call[0]).startsWith("[@byo-oss/support]") &&
+          (call[1] as Error)?.message === "onError rejected",
+      ),
+    ).toBe(true);
+    expect(
+      consoleError.mock.calls.some(
+        (call) =>
+          (call[1] as Error)?.message ===
+          `notify failed for ${s.world.agents.admin.user.id}`,
       ),
     ).toBe(true);
   });
