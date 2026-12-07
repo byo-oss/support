@@ -597,13 +597,13 @@ Support ships the wiring for [`@byo-oss/notifications`](https://github.com/byo-o
 - `supportNotificationTypes()` returns the catalog entries (a label, a description and a category per event), for the inbox's `types`. The users' preferences page lists them.
 - `supportNotificationHandler({ auth, notify })` returns the `onEvent` for `support()`. It turns each event into a notice for the right people.
 
-The bridge needs `@byo-oss/notifications` 0.15.0 or later, the release whose inbox takes a `types` catalog. Passing `types` changes the inbox for every type, yours included, not only support's:
+The bridge needs `@byo-oss/notifications` 0.15.0 or later, the release whose inbox takes a `types` catalog. Passing `types` changes the inbox for every type in the catalog, yours included, not only support's:
 
 - A catalog entry's `rules` become that type's default delivery rules, and `routes[type]` overrides them. An entry with no rules is in-app only, and that beats `routes["*"]`, which covers only types without an entry. If a type of yours relied on `routes["*"]`, copy its rules into its entry.
 - A user who turns in-app off for a type that isn't required gets nothing for it on any channel.
 - It adds the `notificationPreference` table. Re-run `migrate` or `generate` with the same `types` in your CLI config.
 
-See [Upgrading to 0.15](https://byo.dev/docs/notifications/upgrading) and [preferences](https://byo.dev/docs/notifications/preferences) in the notifications docs.
+See [Upgrading to 0.15](https://byo.dev/docs/notifications/upgrading) and [preferences](https://byo.dev/docs/notifications/preferences) in the notifications docs. The upgrade page has a step beyond `types`: 0.15 always registers `GET /inbox/preferences` and `POST /inbox/preferences/set`, with or without a catalog, so add them wherever your app allowlists, classifies or rate-limits plugin routes.
 
 ```ts
 // lib/auth.ts
@@ -655,7 +655,7 @@ Three things to get right:
 - **`auth` and `notify` are closures.** The plugins are built inside `betterAuth({ plugins })`, before `auth` exists, so `auth: () => auth` and `notify: (input) => auth.api.notify(input)` read it later. Passing `auth.api.notify` itself fails at boot. Annotate both closures, as above: a variable that is used inside its own initializer needs the return type written out under `strict`.
 - **Keep `renderSupportNotification` in `render`** (or write your own `render` that returns `null` for events you don't want sent). The default copy reads only the event, never the ticket, and carries `data: { ticketId }`.
 
-Without a channel on the inbox, every entry is in-app only. To email assignments and mentions, after 15 minutes unread or right away when the person isn't in the app, give the inbox a channel and name it in the catalog:
+Without a channel on the inbox, every entry is in-app only. To email assignments and mentions, after 15 minutes unread or at once when the person is away, give the inbox a channel and name it in the catalog:
 
 ```ts
 // lib/notifications.ts
@@ -673,9 +673,9 @@ export const notifications = inbox({
 });
 ```
 
-`emailChannel` is whatever you named the channel. The rule keeps notifications' default `sendNowIfAway`: an agent who is away from the app gets the email at once, and everyone else after 15 minutes unread. A delayed email goes out only when the notifications sweep runs, so schedule `auth.api.processDeliveries({})` (or `sweepAll` from `@byo-oss/core`, which runs it with support's own sweep). To use the same inbox with other catalogs, spread them: `types: [...supportNotificationTypes({ emailChannel: "mail" }), ...appTypes]`.
+`emailChannel` is whatever you named the channel. The rule keeps notifications' default `sendNowIfAway`. A person is away when their inbox hasn't polled within notifications' `presenceWindow` (2 minutes by default). `InboxButton` does the polling while it's on the page and the tab is visible, so an agent working in `SupportInbox` on a page without it counts as away. An away person's email is due at once, everyone else's after 15 minutes unread. An email due at once goes out inside `notify` only when better-auth has a background task handler (`advanced: { backgroundTasks: { handler } }`); otherwise it waits for the notifications sweep, like every delayed one. Either way, schedule `auth.api.processDeliveries({})` (or `sweepAll` from `@byo-oss/core`, which runs it with support's own sweep). To use the same inbox with other catalogs, spread them: `types: [...supportNotificationTypes({ emailChannel: "mail" }), ...appTypes]`.
 
-Entries without rules stay in-app even when you set `routes["*"]`, because the entry wins. To send one by email, set `routes[type]` on the inbox. For example, without a support mailer, to email the reply from support after 15 minutes unread:
+Entries without rules stay in-app even when you set `routes["*"]`, because the entry wins. To send one by email, set `routes[type]` on the inbox. For example, without a support mailer, to email the reply from support after 15 minutes unread, or at once when they aren't in the app:
 
 ```ts
 import { inbox } from "@byo-oss/notifications";
@@ -692,7 +692,7 @@ export const notifications = inbox({
 });
 ```
 
-**Cost.** Support awaits `onEvent` inside the request that wrote the ticket, and the bridge sends one `notify` per agent in turn (each reads the member and writes the notice). A new ticket's response waits for all of them, so the cost grows with the size of your staff. To cut it, pass `recipients` for a smaller set, or pass an `onEvent` that queues the event and runs the bridge's handler from a worker.
+**Cost.** Support awaits `onEvent` inside the request that wrote the ticket, and the bridge sends one `notify` per agent in turn (each reads the agent's membership, reads whether they turned the type off in-app, and writes the notice). A new ticket's response waits for all of them, so the cost grows with the size of your staff. To cut it, pass `recipients` for a smaller set, or pass an `onEvent` that queues the event and runs the bridge's handler from a worker.
 
 Who gets each notice:
 
@@ -704,7 +704,7 @@ Who gets each notice:
 | `support.ticket.status_changed` | the requester, only for `to: "solved"` and not when an agent reply caused it (that reply's `support.agent.replied` already says so) |
 | `support.note.added` | nobody |
 
-The person who caused the event never gets a notice about it. Each recipient is sent on its own: one failure doesn't stop the others, and the error goes to `onError(error, { event, userId })`, or `console.error` without it. Pass `recipients(event)` (user ids) when your `authorize` is stricter than support's agent rule or your `isAgent` accepts people outside the staff organization. It covers only new tickets and customer replies: assignments, mentions and the notices to the requester always go to `event.userId`. A handler option that isn't a function throws when the handler is built, and a throwing `onError` falls back to `console.error`, so the handler never rejects.
+The person who caused the event never gets a notice about it. Each recipient is sent on its own: one failure doesn't stop the others, and the error goes to `onError(error, { event, userId })`, or `console.error` without it. Pass `recipients(event)` (user ids) when your `authorize` is stricter than support's agent rule or your `isAgent` accepts people outside the staff organization. It covers only new tickets and customer replies: assignments, mentions and the notices to the requester always go to `event.userId`. An entry that isn't a non-empty string is skipped and reported to `onError` with the value in the message. A handler option that isn't a function throws when the handler is built, and a throwing `onError` falls back to `console.error`, so the handler never rejects.
 
 If you need different rules, skip the bridge: build your own handler with `createEventBus` from `@byo-oss/core`, derive staff from your roles' permissions and never from a list of role names, and keep the rules below. The notices the bridge sends are the same ones.
 
@@ -757,7 +757,7 @@ Server-only functions (not endpoints), for your own scripts and hooks:
 | `deleteSupportRequesterData(auth, { email })` | Erases an account-less person → `{ tickets, messages }` |
 | `linkSupportRequester(auth, userId)` | Links a verified user's account-less history → `{ tickets, messages }` |
 
-Also exported from the root: `supportStatements`, `supportRoles`, `SUPPORT_ERROR_CODES`, `SUPPORT_EVENT_TYPES`, `rawRelay`, and the types `SupportOptions`, `SupportEvent`, `Mailer`, `SupportInboundSource`, `SupportStorage`, `DkimResolver` and the rest of the option and response types. From `@byo-oss/support/notifications`: `supportNotificationTypes`, `supportNotificationHandler`, `renderSupportNotification`, and the types `NotifyFn`, `NotifyBody` and `SupportNotificationHandlerOptions`. From `@byo-oss/support/react`: `SupportWidget`, `SupportInbox`, and the headless hooks `useSupportTickets`, `useSupportTicket`, `useSupportQueue`, `useSupportAgentTicket`, `useSupportCannedReplies` and `useSupportUpload`, with `defaultLabels`, `defaultWidgetLabels` and `defaultInboxLabels`.
+Also exported from the root: `supportStatements`, `supportRoles`, `SUPPORT_ERROR_CODES`, `SUPPORT_EVENT_TYPES`, `rawRelay`, and the types `SupportOptions`, `SupportEvent`, `Mailer`, `SupportInboundSource`, `SupportStorage`, `DkimResolver` and the rest of the option and response types. From `@byo-oss/support/notifications`: `supportNotificationTypes`, `supportNotificationHandler`, `renderSupportNotification`, and the types `NotificationTypeEntry`, `NotifyFn`, `NotifyBody`, `SupportNotificationHandlerOptions`, `SupportNotificationContent` and `SupportNotificationRender`. From `@byo-oss/support/react`: `SupportWidget`, `SupportInbox`, and the headless hooks `useSupportTickets`, `useSupportTicket`, `useSupportQueue`, `useSupportAgentTicket`, `useSupportCannedReplies` and `useSupportUpload`, with `defaultLabels`, `defaultWidgetLabels` and `defaultInboxLabels`.
 
 ### Error codes
 
@@ -970,7 +970,10 @@ Plain's `importThread` is idempotent, which makes a re-run safe; Front and Help 
 
 Remove `support()` from `betterAuth({ plugins })` (keep `organization()` if you use it), `supportClient()` from your auth client, `SupportWidget`, `SupportInbox` and the hooks from your UI, the cron that calls `processSupportDeliveries`, the inbound route at your mail relay, and the Tailwind `@source` line.
 
-If you wired the notifications bridge, remove `supportNotificationTypes()` from the inbox's `types` and the `supportNotificationHandler` from `onEvent`. The notices already sent stay in your users' inboxes. To clear each user's saved preference for a support type, call `deleteNotificationPreferences(auth, { type })` from `@byo-oss/notifications` once for each of the seven `support.*` types (`support.ticket.created`, `support.customer.replied`, `support.ticket.assigned`, `support.agent.mentioned`, `support.agent.replied`, `support.ticket.status_changed` and `support.ticket.merged`).
+If you wired the notifications bridge, remove the `supportNotificationHandler` from `support({ onEvent })`. The notices already sent stay in your users' inboxes. What happens to the catalog depends on what else the inbox's `types` holds:
+
+- **Other entries stay.** Remove `supportNotificationTypes()` from `types` and deploy. Then, with that updated `auth`, clear the users' saved preferences for the seven support types (`support.ticket.created`, `support.customer.replied`, `support.ticket.assigned`, `support.agent.mentioned`, `support.agent.replied`, `support.ticket.status_changed` and `support.ticket.merged`): call `deleteNotificationPreferences(auth, { type })` from `@byo-oss/notifications` once for each. It refuses a type that is still in the catalog, so remove the entries first.
+- **Support's entries were the only ones.** If you are moving to another tool, first export the opt-outs with `exportNotificationPreferencesData`. Then stop passing `types` to `inbox()`, in your auth config and in your CLI config, drop the `notificationPreference` table, and remove `NotificationPreferences` or `useNotificationPreferences` from your UI. Don't call `deleteNotificationPreferences`: without `types` it throws. See [Uninstall](https://byo.dev/docs/notifications/uninstall) in the notifications docs.
 
 Then drop the tables, children before the tables they reference. Use the names your adapter or the `schema` option gave them; the quotes keep the camelCase names (MySQL uses backticks):
 

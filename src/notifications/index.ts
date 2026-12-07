@@ -12,14 +12,14 @@ const PREFIX = "[@byo-oss/support]";
 // Structural copies of the notifications types
 // ---------------------------------------------------------------------------
 
-export type Duration = { seconds?: number; minutes?: number; hours?: number };
+type Duration = { seconds?: number; minutes?: number; hours?: number };
 
 /** One delivery rule, as `@byo-oss/notifications` takes it in `routes` and `types`. */
-export type DeliveryRule<Channel extends string = string> = {
+type DeliveryRule<Channel extends string = string> = {
   channel: Channel;
   /** Send only if the notification is still unread and unseen after this long. */
   ifUnreadAfter?: Duration;
-  /** With `ifUnreadAfter`, send right away when the user isn't in the app. */
+  /** With `ifUnreadAfter`, the send is due at once when the user is away. */
   sendNowIfAway?: boolean;
   /** Skip the send when the notification was read or seen first. */
   cancelIfRead?: boolean;
@@ -63,12 +63,14 @@ const CATEGORY = "Support";
 /**
  * Catalog entries for every support event that sends a notice, for the
  * inbox's `types`. New tickets, customer replies, replies from support,
- * solved and merged tickets are in-app only. A ticket assigned to you and a
- * mention are emailed after 15 minutes unread, or right away when the person
- * isn't in the app, when `emailChannel` names your mail channel. A delayed
- * email goes out when the notifications sweep runs (`processDeliveries`, or
- * `sweepAll` from `@byo-oss/core`). Without `emailChannel`, every entry is
- * in-app only.
+ * solved and merged tickets are in-app only. When `emailChannel` names your
+ * mail channel, a ticket assigned to you and a mention are emailed after 15
+ * minutes unread, or at once when the person is away (no inbox poll within
+ * notifications' `presenceWindow`). An email due at once goes out inside
+ * `notify` only when better-auth has `advanced.backgroundTasks.handler`;
+ * otherwise it, like a delayed one, waits for the notifications sweep
+ * (`processDeliveries`, or `sweepAll` from `@byo-oss/core`). Without
+ * `emailChannel`, every entry is in-app only.
  */
 export function supportNotificationTypes<C extends string = never>(
   opts: { emailChannel?: C } = {},
@@ -220,7 +222,9 @@ export type SupportNotificationHandlerOptions = {
   render?: SupportNotificationRender;
   /**
    * Called for each failure: a recipient's `notify` (with its `userId`), or
-   * the event's render or recipient lookup (`userId` undefined). Other
+   * the event's render or recipient lookup (`userId` undefined). An entry
+   * from `recipients()` that isn't a non-empty string is skipped and reported
+   * here too (`userId` undefined, the value in the message). Other
    * recipients are still notified. @default console.error
    */
   onError?: (
@@ -244,6 +248,15 @@ const AUDIENCE: Record<string, "staff" | "assignee" | "requester"> = {
 };
 
 type Recipient = { userId: string; organizationId?: string };
+
+// a value as an error message shows it: `""` stays visible
+const shown = (value: unknown): string => {
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
+};
 
 /**
  * An `onEvent` handler that turns support events into notices: new tickets
@@ -288,7 +301,17 @@ export function supportNotificationHandler(
 
   const staff = async (event: ByoEvent): Promise<Recipient[]> => {
     if (recipients) {
-      const ids = new Set(await recipients(event));
+      const ids = new Set<string>();
+      for (const id of await recipients(event)) {
+        if (typeof id === "string" && id !== "") ids.add(id);
+        else
+          report(
+            new Error(
+              `${PREFIX} supportNotificationHandler: recipients returned ${shown(id)}, not a user id; skipped it.`,
+            ),
+            event,
+          );
+      }
       if (event.actorId) ids.delete(event.actorId);
       return [...ids].map((userId) => ({ userId }));
     }

@@ -66,8 +66,9 @@ pnpm test:e2e
 ```
 
 The runner starts the app on a free port against a fresh `e2e.db` (migrated and seeded by
-`e2e:serve`). It checks the whole loop: customer signs in and opens a ticket, agent signs in, sees it
-and replies, the new ticket shows in the agent's notification inbox, the agent reloads on `/inbox/<id>` and still sees the thread, the sweep mails the reply,
-the customer sees it, opens `/help?ticket=<id>` and marks the ticket solved from the inline thread.
+`e2e:serve`). It checks the whole loop: customer signs in and opens a ticket, agent signs in and finds
+the new ticket in the notification inbox (the bell), opens it in the support inbox and replies, reloads on
+`/inbox/<id>` and still sees the thread, the sweep mails the reply, the customer sees it, opens
+`/help?ticket=<id>` and marks the ticket solved from the inline thread.
 
 e2e needs Node 22.22.3+ or 24.8+.

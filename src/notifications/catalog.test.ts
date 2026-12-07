@@ -3,7 +3,6 @@
 import type { ByoEvent } from "@byo-oss/core";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
-  type DeliveryRule,
   type NotificationTypeEntry,
   renderSupportNotification,
   supportNotificationTypes,
@@ -62,8 +61,8 @@ describe("supportNotificationTypes", () => {
       supportNotificationTypes({ emailChannel: "mail" }),
     ).toEqualTypeOf<NotificationTypeEntry<"mail">[]>();
     expectTypeOf<
-      NonNullable<NotificationTypeEntry<"mail">["rules"]>[number]
-    >().toEqualTypeOf<DeliveryRule<"mail" | "push">>();
+      NonNullable<NotificationTypeEntry<"mail">["rules"]>[number]["channel"]
+    >().toEqualTypeOf<"mail" | "push">();
   });
 });
 

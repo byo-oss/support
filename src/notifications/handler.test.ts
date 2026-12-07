@@ -192,6 +192,32 @@ describe("new tickets and customer replies go to support's agents", () => {
     );
   });
 
+  it("skips a recipients() entry that isn't a user id, and reports it to onError", async () => {
+    const failures: { message: string; userId?: string }[] = [];
+    const s = await setup({
+      handler: {
+        recipients: async () => ["", s.world.outsider.user.id],
+        onError: (error, { userId }) =>
+          void failures.push({ message: (error as Error).message, userId }),
+      },
+    });
+    await openTicket(s);
+    expect(s.sent).toStrictEqual([
+      expect.objectContaining({
+        type: "support.ticket.created",
+        userId: s.world.outsider.user.id,
+      }),
+    ]);
+    expect(failures).toStrictEqual([
+      {
+        message: expect.stringMatching(
+          /^\[@byo-oss\/support\] .*recipients returned "", not a user id/,
+        ),
+        userId: undefined,
+      },
+    ]);
+  });
+
   it.each([
     ["null", null],
     ["unset", undefined],
