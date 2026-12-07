@@ -7,6 +7,17 @@ order: 3
 
 Each section covers one release, newest first. Read the sections between your current version and the latest. The docs describe the latest published release. Sections marked next describe main, which isn't published yet.
 
+<Next>
+
+## 0.6.0
+
+Upgrading from 0.5.x needs no migration. Nothing you use changes. Two additions:
+
+- **`@byo-oss/support/notifications`** is a new entry with `supportNotificationTypes`, `supportNotificationHandler` and `renderSupportNotification`, which turn support's events into `@byo-oss/notifications` notices. It imports nothing from notifications and adds no dependency. See [Events](/docs/support/events#notifications).
+- **`support.ticket.status_changed` carries `data.messageId`** when an agent reply caused the change (never for a note). An app that sends a notice for both `support.agent.replied` and a solved status change can skip the second.
+
+</Next>
+
 ## 0.5.0
 
 Upgrading from 0.4.x needs no migration and no API change. The schema didn't change and no export, option or endpoint changed. Breaking under the conventions (§8.4) because the zod and vitest peers narrowed. The `@byo-oss/core`, postal-mime and mailauth dependency floors rose too.
@@ -45,7 +56,8 @@ Upgrading from 0.2.0 needs no migration. The schema didn't change, and the packa
 
 - **Category cards are on by default.** The widget's New ticket form, and its empty list, now show a card per kind of support: "Ask a question", "Report a bug", "Suggest a feature" and "Talk to us". A new ticket gets the chosen kind as a tag, and the tag is set before `support.ticket.created` fires. To keep the form as it was, set `categories: false`:
 
-  ```ts title="lib/auth.ts"
+  ```ts title="lib/auth.ts" nocheck
+  // nocheck: excerpt, it uses names the surrounding steps define
   support({ staffOrganizationId, categories: false });
   ```
 
@@ -53,7 +65,8 @@ Upgrading from 0.2.0 needs no migration. The schema didn't change, and the packa
 
 - **Default wording changed.** The widget names statuses in the customer's words: "With our team" for open, and "Awaiting your reply" for pending. Before, it showed "Open" and "Pending". Solved and Closed are unchanged. To keep the old names, set them in the components' `labels.customerStatus` prop:
 
-  ```tsx
+  ```tsx nocheck
+  // nocheck: excerpt, it uses names the surrounding steps define
   <SupportWidget labels={{ customerStatus: { open: "Open", pending: "Pending" } }} />
   ```
 

@@ -11,7 +11,8 @@ You've outgrown this package when you have more than about 10 agents, need SLAs 
 
 `exportSupportData(auth, options)` returns all of the package's data, or one organization's, as plain JSON in the [schema](/docs/support/schema), a page at a time. It is server-only, not an endpoint.
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import { exportSupportData, type SupportExportPage } from "@byo-oss/support";
 
 let cursor: string | null = null;

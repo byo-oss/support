@@ -63,7 +63,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "test:sql": "vitest run --config vitest.sql.config.ts",
-    "test:dist": "vitest run --config vitest.dist.config.ts"
+    "test:dist": "vitest run --config vitest.dist.config.ts",
+    "docs:check": "node scripts/check-docs-samples.mjs"
   },
   "keywords": [
     "better-auth",
@@ -117,7 +118,7 @@
     "@better-auth/kysely-adapter": "1.7.16",
     "@better-auth/memory-adapter": "1.7.16",
     "@biomejs/biome": "^2.5.15",
-    "@byo-oss/notifications": "^0.8.1",
+    "@byo-oss/notifications": "^0.15.0",
     "@electric-sql/pglite": "^0.5.10",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22",

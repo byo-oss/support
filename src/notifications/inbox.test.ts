@@ -19,9 +19,9 @@ import {
   testOrganization,
   wrapAdapterFactory,
 } from "../test-utils";
-import { supportNotificationHandler } from "./index";
+import { supportNotificationHandler, supportNotificationTypes } from "./index";
 
-function createApp() {
+function createApp(inboxPlugin: unknown = inbox()) {
   const plugins = [
     testOrganization(),
     support({
@@ -31,7 +31,7 @@ function createApp() {
         notify: (input): Promise<unknown> => auth.api.notify(input),
       }),
     }),
-    inbox(),
+    inboxPlugin as ReturnType<typeof inbox>,
   ] as const;
   const options = { ...mergeAuthOptions(undefined), plugins: [...plugins] };
   const db = Object.keys(getAuthTables(options)).reduce<MemoryDB>(
@@ -107,5 +107,37 @@ describe("with @byo-oss/notifications", () => {
       },
     ]);
     expect(requester.notifications[0]?.organizationId ?? null).toBeNull();
+  });
+
+  it("takes the catalog as `types` with a channel named mail, or with none", () => {
+    inbox({
+      channels: { mail: { deliver: async () => {} } },
+      types: supportNotificationTypes({ emailChannel: "mail" }),
+    });
+    inbox({ types: supportNotificationTypes() });
+    // a channel the inbox doesn't have is a type error (and a boot error)
+    const wrong = () =>
+      inbox({
+        channels: { email: { deliver: async () => {} } },
+        // @ts-expect-error "mail" is not one of this inbox's channels
+        types: supportNotificationTypes({ emailChannel: "mail" }),
+      });
+    expect(wrong).toThrow();
+  });
+
+  it("boots an in-app-only app: no channels, an in-app-only catalog, notices still arrive", async () => {
+    const auth = createApp(inbox({ types: supportNotificationTypes() }));
+    const world = await seedSupportWorld(auth, STAFF_ORG_ID);
+    await auth.api.createSupportTicket({
+      body: { subject: "Cannot log in", body: "It says no" },
+      headers: world.customer.headers,
+    });
+    const { notifications } = await auth.api.listNotifications({
+      headers: world.agents.member.headers,
+      query: { filter: "all" },
+    });
+    expect(notifications).toMatchObject([
+      { type: "support.ticket.created", organizationId: STAFF_ORG_ID },
+    ]);
   });
 });

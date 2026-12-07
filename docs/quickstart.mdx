@@ -99,7 +99,8 @@ export const authClient = createAuthClient({
 
 The widget goes at the right end of your header, for signed-in customers. The inbox goes on a staff-only page:
 
-```tsx title="components/support.tsx"
+```tsx title="components/support.tsx" nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 "use client";
 import { SupportInbox, SupportWidget } from "@byo-oss/support/react";
 import { useRouter } from "next/navigation";
@@ -134,7 +135,8 @@ With the default `categories`, the widget opens each new ticket with a card per 
 
 The widget isn't required. Server code can open a ticket directly:
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 await auth.api.createSupportTicket({ headers, body: { subject, body } });
 ```
 

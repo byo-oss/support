@@ -13,7 +13,8 @@ Your staff are members of one organization you choose, the staff organization. P
 
 To give the staff organization a fixed id, create it through the adapter with `forceAllowId`, plus a `member` row that makes someone its owner. Run it once, for example from a seed script:
 
-```ts title="scripts/seed.ts"
+```ts title="scripts/seed.ts" nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 const ctx = await auth.$context;
 const staffOrganizationId = "staff"; // what you pass as staffOrganizationId
 
@@ -70,7 +71,8 @@ An agent can merge a ticket into another with the same requester and the same or
 
 `acceptSession` runs first on every session endpoint, with `kind` set to `"customer"` or `"agent"`. The default refuses sessions an admin is impersonating, reads included. A `false` answers 403 `SESSION_NOT_ACCEPTED`. Add your own credential rules, for example to refuse bearer sessions:
 
-```ts title="lib/auth.ts"
+```ts title="lib/auth.ts" nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 support({
   acceptSession: ({ session, headers }) =>
     !session.session.impersonatedBy && !headers.get("authorization")?.startsWith("Bearer "),
@@ -93,7 +95,8 @@ Messages come back as kind `reply`, plus `event` rows of type `status` and `merg
 
 On the server:
 
-```ts title="lib/support-agents.ts"
+```ts title="lib/support-agents.ts" nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import { roles } from "./access";
 
 const canRead = (role: string) =>
@@ -107,7 +110,8 @@ const agents = (organization?.members ?? [])
 
 In the browser, from a staff member's session, with the same `canRead`:
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 const { data } = await authClient.organization.listMembers({
   query: { organizationId: staffOrganizationId, limit: 100 },
 });

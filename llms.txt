@@ -160,7 +160,11 @@ support({ onEvent: createEventBus([async (event): Promise<void> => { /* route */
 // support.agent.replied       userId requester   { ticketId, messageId, status }
 // support.note.added          no userId, no organizationId  { ticketId, messageId }
 // support.agent.mentioned     userId the agent (one event each); no organizationId when kind is "note"  { ticketId, messageId, kind }
-// P2: staff ← created, customer.replied: staff-org members whose role grants support:read (roles[name].authorize({ support: ["read"] }).success; never hard-coded role names), minus actorId, read at send time, auth.api.notify({ body: { userId, type, title, href } }) each (or the app's own notification layer); assigned and mentioned (notify userId = event.userId); requester ← agent.replied (notify userId = event.userId). NEVER forward support.note.added to a customer.
+// Bridge (@byo-oss/support/notifications, imports nothing from @byo-oss/notifications): app wires it inline in betterAuth({ plugins }):
+//   inbox({ types: supportNotificationTypes() })  // or supportNotificationTypes({ emailChannel: "mail" }) with channels: { mail }, emails assigned + mentioned after 15 min unread
+//   support({ staffOrganizationId, onEvent: supportNotificationHandler({ auth: (): AuthWithContext => auth, notify: (input): Promise<unknown> => auth.api.notify(input), recipients?, render?, onError? }) })
+// onEvent goes on support(), never inbox(); auth and notify are closures (auth doesn't exist while plugins are built).
+// Recipients: created, customer.replied -> staff-org members whose role grants support:read (or isAgent), minus actorId, read at send time (override with recipients(event) -> userId[]); assigned, mentioned -> event.userId; agent.replied, merged -> requester event.userId; status_changed -> requester, only to "solved" and not when data.messageId is set; note.added -> nobody. The actor is never notified. renderSupportNotification(event) is the default copy ({ title, data: { ticketId } }, no href): wrap it in render to add one. Without the bridge, call auth.api.notify({ body: { userId, type, title, href } }) from your own createEventBus handler. NEVER forward support.note.added to a customer.
 
 ## Export
 
