@@ -2,12 +2,38 @@ import { DatabaseSync } from "node:sqlite";
 import type { BetterAuthOptions } from "better-auth";
 import { organization } from "better-auth/plugins/organization";
 import { memoryMailer } from "@byo-oss/mailer";
-import { support } from "@byo-oss/support";
+import { inbox } from "@byo-oss/notifications";
+import { type AuthWithContext, support } from "@byo-oss/support";
+import {
+  renderSupportNotification,
+  supportNotificationHandler,
+  supportNotificationTypes,
+} from "@byo-oss/support/notifications";
 import { ac, roles } from "./access.ts";
 import { STAFF_ORGANIZATION_ID } from "./constants.ts";
 
 /** Mail the plugin would send, kept in memory. Swap for `wrapsMailer(...)`. */
 export const mailer = memoryMailer();
+
+// The plugins are built before `auth` exists, so the bridge reads it through
+// this slot. auth.ts fills it; scripts/migrate.ts and scripts/seed.ts never
+// send a notice, so they leave it empty.
+let boundAuth: (AuthWithContext & { api: { notify: (input: never) => Promise<unknown> } }) | undefined;
+export function bindAuth(value: NonNullable<typeof boundAuth>): void {
+  boundAuth = value;
+}
+function current(): NonNullable<typeof boundAuth> {
+  if (!boundAuth) throw new Error("auth is not bound yet");
+  return boundAuth;
+}
+
+// Notices for staff open the staff inbox, the rest open the help page.
+const staffEvents = new Set([
+  "support.ticket.created",
+  "support.customer.replied",
+  "support.ticket.assigned",
+  "support.agent.mentioned",
+]);
 
 // Shared with scripts/migrate.ts and scripts/seed.ts, which run under plain
 // Node and so can't import the TanStack cookie plugin.
@@ -17,9 +43,21 @@ export const authOptions = {
   emailAndPassword: { enabled: true },
   plugins: [
     organization({ ac, roles }), // before support()
+    inbox({ types: supportNotificationTypes() }),
     support({
       staffOrganizationId: STAFF_ORGANIZATION_ID,
       mailer,
+      onEvent: supportNotificationHandler({
+        auth: (): AuthWithContext => current(),
+        notify: (input): Promise<unknown> => current().api.notify(input as never),
+        render: async (event) => {
+          const notice = await renderSupportNotification(event);
+          if (!notice) return null;
+          const id = event.subject.id;
+          const href = staffEvents.has(event.type) ? `/inbox/${id}` : `/help?ticket=${id}`;
+          return { ...notice, href };
+        },
+      }),
       email: {
         from: "Example Support <support@example.dev>",
         replyDomain: "support.example.dev",

@@ -21,6 +21,8 @@ test(
     // the help page renders the widget inline: no launcher, the list is on the page
     await expect(screen.getByRole("button", "Support")).toBeHidden();
     await screen.getByRole("button", "New ticket").tap();
+    // categories are on by default: pick a kind of support to open the form
+    await screen.getByRole("button", /Ask a question/).tap();
     await screen.getByLabel("Subject").fill(subject);
     await screen.getByLabel("Message").fill(question);
     await screen.getByRole("button", "Submit ticket").tap();
@@ -34,6 +36,12 @@ test(
     await screen.getByLabel("Password").fill(AGENT.password);
     await screen.getByRole("button", "Sign in").tap();
     await expect(screen.getByTestId("whoami")).toHaveText(AGENT.email);
+
+    // the new ticket reached the agent's notification inbox through the bridge
+    await screen.getByRole("button", "Notifications").tap();
+    await expect(screen.getByText(/New support ticket #\d+/)).toBeVisible();
+    // close the panel so the next tap reaches the nav link
+    await screen.getByRole("button", "Notifications").tap();
 
     await screen.getByRole("link", "Inbox").tap();
     await screen.getByText(subject).tap();
