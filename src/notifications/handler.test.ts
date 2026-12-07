@@ -608,6 +608,36 @@ describe("render", () => {
   });
 });
 
+describe("render output the handler doesn't trust", () => {
+  it("keeps the recipient, the staff org and event.type when render returns routing fields", async () => {
+    const s = await setup({
+      handler: {
+        render: async () =>
+          ({
+            title: "Hello",
+            userId: "someone-else",
+            organizationId: "another-org",
+            roles: ["owner"],
+            excludeUserIds: [],
+            type: "app.other",
+          }) as never,
+      },
+    });
+    await openTicket(s);
+    const sent = s.of("support.ticket.created");
+    expect(sent.map((b) => b.userId).sort()).toEqual(agentIds(s.world));
+    for (const body of sent) {
+      expect(body.organizationId).toBe(STAFF_ORG_ID);
+      expect(body.title).toBe("Hello");
+      expect(body).not.toHaveProperty("roles");
+      expect(body).not.toHaveProperty("excludeUserIds");
+    }
+    expect(new Set(s.sent.map((b) => b.type))).toEqual(
+      new Set(["support.ticket.created"]),
+    );
+  });
+});
+
 describe("failures", () => {
   it("one recipient's notify failing doesn't stop the others, and goes to onError", async () => {
     const failures: { message: string; type: string; userId?: string }[] = [];
@@ -656,6 +686,28 @@ describe("failures", () => {
     );
   });
 
+  it("an onError that throws doesn't stop the other recipients, and falls back to console.error", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const s = await setup({
+      failFor: (world) => [world.agents.admin.user.id],
+      handler: {
+        onError: () => {
+          throw new Error("onError broke");
+        },
+      },
+    });
+    await openTicket(s);
+    expect(s.of("support.ticket.created")).toHaveLength(AGENT_ROLES.length - 1);
+    expect(consoleError).toHaveBeenCalled();
+    expect(
+      consoleError.mock.calls.some((call) =>
+        String(call[0]).startsWith("[@byo-oss/support]"),
+      ),
+    ).toBe(true);
+  });
+
   it("a recipient lookup that throws (a broken isAgent) goes to onError, and the request still succeeds", async () => {
     const failures: { message: string; userId?: string }[] = [];
     const s = await setup({
@@ -675,5 +727,33 @@ describe("failures", () => {
     expect(failures).toStrictEqual([
       { message: "isAgent broke", userId: undefined },
     ]);
+  });
+});
+
+describe("options are checked when the handler is built", () => {
+  const valid = {
+    auth: (): AuthWithContext => ({}) as AuthWithContext,
+    notify: async () => undefined,
+  };
+  const build = (extra: Record<string, unknown>) => () =>
+    supportNotificationHandler({ ...valid, ...extra } as never);
+
+  it.each([
+    ["auth", { auth: "auth" }],
+    ["notify", { notify: undefined }],
+    ["notify", { notify: {} }],
+    ["recipients", { recipients: ["user-1"] }],
+    ["render", { render: "render" }],
+    ["onError", { onError: true }],
+  ])("throws, naming %s, when it isn't a function", (name, extra) => {
+    expect(build(extra)).toThrow(
+      new RegExp(
+        `^\\[@byo-oss/support\\] supportNotificationHandler: .*\\b${name}\\b`,
+      ),
+    );
+  });
+
+  it("accepts the required options alone", () => {
+    expect(build({})).not.toThrow();
   });
 });

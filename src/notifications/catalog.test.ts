@@ -1,4 +1,4 @@
-// The catalog support hands the inbox (D-8), and the default copy.
+// The catalog support hands the inbox, and the default copy.
 
 import type { ByoEvent } from "@byo-oss/core";
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -112,6 +112,21 @@ describe("renderSupportNotification", () => {
     expect(pending?.title).not.toMatch(/solved/);
   });
 
+  it("titles a status change as solved only when it went to solved", async () => {
+    const solved = await renderSupportNotification(
+      event("support.ticket.status_changed", { from: "open", to: "solved" }),
+    );
+    expect(solved?.title).toMatch(/solved/);
+    for (const to of ["open", "pending", "closed"]) {
+      expect(
+        await renderSupportNotification(
+          event("support.ticket.status_changed", { from: "solved", to }),
+        ),
+        to,
+      ).toBeNull();
+    }
+  });
+
   it("renders nothing for a note or another package's event", async () => {
     expect(
       await renderSupportNotification(event("support.note.added")),
@@ -119,5 +134,19 @@ describe("renderSupportNotification", () => {
     expect(
       await renderSupportNotification(event("feedback.post.created")),
     ).toBeNull();
+  });
+});
+
+describe("supportNotificationTypes options", () => {
+  it.each([
+    ["an empty string", ""],
+    ["a number", 5],
+    ["null", null],
+  ])("throws when emailChannel is %s", (_label, emailChannel) => {
+    expect(() =>
+      supportNotificationTypes({ emailChannel: emailChannel as never }),
+    ).toThrow(
+      /^\[@byo-oss\/support\] supportNotificationTypes: .*emailChannel/,
+    );
   });
 });

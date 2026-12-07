@@ -5,6 +5,7 @@ import { memoryMailer } from "@byo-oss/mailer";
 import { inbox } from "@byo-oss/notifications";
 import { type AuthWithContext, support } from "@byo-oss/support";
 import {
+  type NotifyFn,
   renderSupportNotification,
   supportNotificationHandler,
   supportNotificationTypes,
@@ -17,8 +18,10 @@ export const mailer = memoryMailer();
 
 // The plugins are built before `auth` exists, so the bridge reads it through
 // this slot. auth.ts fills it; scripts/migrate.ts and scripts/seed.ts never
-// send a notice, so they leave it empty.
-let boundAuth: (AuthWithContext & { api: { notify: (input: never) => Promise<unknown> } }) | undefined;
+// send a notice, so they leave it empty. The slot is typed with the bridge's
+// `NotifyFn`, so `notify` below is checked against the body `auth.api.notify`
+// takes, with no cast. The real `auth.api.notify` is assignable to it.
+let boundAuth: (AuthWithContext & { api: { notify: NotifyFn } }) | undefined;
 export function bindAuth(value: NonNullable<typeof boundAuth>): void {
   boundAuth = value;
 }
@@ -49,7 +52,7 @@ export const authOptions = {
       mailer,
       onEvent: supportNotificationHandler({
         auth: (): AuthWithContext => current(),
-        notify: (input): Promise<unknown> => current().api.notify(input as never),
+        notify: (input): Promise<unknown> => current().api.notify(input),
         render: async (event) => {
           const notice = await renderSupportNotification(event);
           if (!notice) return null;

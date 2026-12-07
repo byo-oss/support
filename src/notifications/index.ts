@@ -1,6 +1,6 @@
 // `@byo-oss/support/notifications`: support events as `@byo-oss/notifications`
 // notices. It imports nothing from notifications: the catalog and `notify`
-// are typed structurally, so support takes no dependency on it (D-1).
+// are typed structurally, so support takes no dependency on it.
 
 import type { ByoEvent } from "@byo-oss/core";
 import { type AuthWithContext, authRuntime, findMember } from "../adapter";
@@ -64,13 +64,23 @@ const CATEGORY = "Support";
  * Catalog entries for every support event that sends a notice, for the
  * inbox's `types`. New tickets, customer replies, replies from support,
  * solved and merged tickets are in-app only. A ticket assigned to you and a
- * mention are emailed after 15 minutes if still unread, when `emailChannel`
- * names your mail channel. Without it, every entry is in-app only.
+ * mention are emailed after 15 minutes unread, or right away when the person
+ * isn't in the app, when `emailChannel` names your mail channel. A delayed
+ * email goes out when the notifications sweep runs (`processDeliveries`, or
+ * `sweepAll` from `@byo-oss/core`). Without `emailChannel`, every entry is
+ * in-app only.
  */
 export function supportNotificationTypes<C extends string = never>(
   opts: { emailChannel?: C } = {},
 ): NotificationTypeEntry<C>[] {
   const { emailChannel } = opts;
+  if (
+    emailChannel !== undefined &&
+    (typeof emailChannel !== "string" || emailChannel === "")
+  )
+    throw new Error(
+      `${PREFIX} supportNotificationTypes: emailChannel must be the name of your mail channel, a non-empty string.`,
+    );
   const emailIfUnread: DeliveryRule<C>[] | undefined =
     emailChannel === undefined
       ? undefined
@@ -176,7 +186,9 @@ function titleFor(event: ByoEvent): string | null {
         ? "Support replied and marked your ticket solved"
         : "Support replied to your ticket";
     case "support.ticket.status_changed":
-      return "Your support ticket was solved";
+      return event.data.to === "solved"
+        ? "Your support ticket was solved"
+        : null;
     case "support.ticket.merged":
       return "Your support ticket was merged into another";
     default:
@@ -219,7 +231,7 @@ export type SupportNotificationHandlerOptions = {
 
 /** Who gets each event's notice; events not listed get none. */
 const AUDIENCE: Record<string, "staff" | "assignee" | "requester"> = {
-  // support's agents (D-7), or `recipients()`
+  // support's agents, or `recipients()`
   "support.ticket.created": "staff",
   "support.customer.replied": "staff",
   // `event.userId`, stamped with the staff org when they're a member of it
@@ -245,15 +257,32 @@ type Recipient = { userId: string; organizationId?: string };
 export function supportNotificationHandler(
   options: SupportNotificationHandlerOptions,
 ): (event: ByoEvent) => Promise<void> {
+  for (const name of ["auth", "notify"] as const)
+    if (typeof options?.[name] !== "function")
+      throw new Error(
+        `${PREFIX} supportNotificationHandler: ${name} must be a function.`,
+      );
+  for (const name of ["recipients", "render", "onError"] as const)
+    if (options[name] !== undefined && typeof options[name] !== "function")
+      throw new Error(
+        `${PREFIX} supportNotificationHandler: ${name} must be a function when given.`,
+      );
   const { auth, notify, recipients } = options;
   const render = options.render ?? renderSupportNotification;
+  const fallback = (error: unknown, event: ByoEvent, userId?: string) =>
+    console.error(
+      `${PREFIX} notification for ${event.type}${userId ? ` to ${userId}` : ""} failed`,
+      error,
+    );
+  // never throws: a broken `onError` must not skip the remaining recipients
   const report = (error: unknown, event: ByoEvent, userId?: string) => {
-    if (options.onError) options.onError(error, { event, userId });
-    else
-      console.error(
-        `${PREFIX} notification for ${event.type}${userId ? ` to ${userId}` : ""} failed`,
-        error,
-      );
+    if (!options.onError) return fallback(error, event, userId);
+    try {
+      options.onError(error, { event, userId });
+    } catch (onErrorFailure) {
+      fallback(onErrorFailure, event, userId);
+      fallback(error, event, userId);
+    }
   };
   let unsetLogged = false;
 

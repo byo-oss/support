@@ -246,10 +246,14 @@ describe("internal notes never leave toward a customer", () => {
       Object.values(s.w.agents).map((agent) => agent.user.id),
     );
     const aboutNote = s.events.filter(
-      (e) => e.data.messageId === s.note.id || e.data.kind === "note",
+      (e) =>
+        e.type === "support.note.added" ||
+        e.data.messageId === s.note.id ||
+        e.data.kind === "note",
     );
     expect(aboutNote.map((e) => e.type).sort()).toEqual([
       "support.agent.mentioned",
+      "support.note.added",
       "support.note.added",
     ]);
     for (const event of aboutNote) {

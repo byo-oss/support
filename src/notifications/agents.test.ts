@@ -1,4 +1,4 @@
-// D-7: the staff who get "new ticket" and "customer replied" notices, found by
+// The staff who get "new ticket" and "customer replied" notices, found by
 // support's own agent rule (no request session), inline after a write and
 // from an after-commit hook.
 

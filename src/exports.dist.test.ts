@@ -439,7 +439,7 @@ describe("the optional entries", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The notifications bridge: no dependency on @byo-oss/notifications (D-1)
+// The notifications bridge: no dependency on @byo-oss/notifications
 // ---------------------------------------------------------------------------
 
 describe("the notifications entry", () => {

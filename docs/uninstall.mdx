@@ -7,6 +7,8 @@ order: 2
 
 Remove `support()` from `betterAuth({ plugins })`. Keep `organization()` if you use it for anything else. Then remove `supportClient()` from your auth client, `SupportWidget`, `SupportInbox` and the hooks from your UI, the cron that calls `processSupportDeliveries`, the inbound route at your mail relay, and the Tailwind `@source` line.
 
+If you wired the notifications bridge, remove `supportNotificationTypes()` from the inbox's `types` and the `supportNotificationHandler` from `onEvent`. The notices already sent stay in your users' inboxes. To clear each user's saved preference for a support type, call `deleteNotificationPreferences(auth, { type })` from `@byo-oss/notifications` once for each of the seven `support.*` types (`support.ticket.created`, `support.customer.replied`, `support.ticket.assigned`, `support.agent.mentioned`, `support.agent.replied`, `support.ticket.status_changed` and `support.ticket.merged`).
+
 Then drop the tables, children before the tables they reference. Use the names your adapter or the `schema` option gave them. The quotes keep the camelCase names (MySQL uses backticks):
 
 ```sql

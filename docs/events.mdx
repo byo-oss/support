@@ -39,6 +39,14 @@ Support ships the wiring for [`@byo-oss/notifications`](https://github.com/byo-o
 - `supportNotificationTypes()` returns the catalog entries (a label, a description and a category per event), for the inbox's `types`. The users' preferences page lists them.
 - `supportNotificationHandler({ auth, notify })` returns the `onEvent` for `support()`. It turns each event into a notice for the right people.
 
+The bridge needs `@byo-oss/notifications` 0.15.0 or later, the release whose inbox takes a `types` catalog. Passing `types` changes the inbox for every type, yours included, not only support's:
+
+- A catalog entry's `rules` become that type's default delivery rules, and `routes[type]` overrides them. An entry with no rules is in-app only, and that beats `routes["*"]`, which covers only types without an entry. If a type of yours relied on `routes["*"]`, copy its rules into its entry.
+- A user who turns in-app off for a type that isn't required gets nothing for it on any channel.
+- It adds the `notificationPreference` table. Re-run `migrate` or `generate` with the same `types` in your CLI config.
+
+See [Upgrading to 0.15](https://byo.dev/docs/notifications/upgrading) and [preferences](https://byo.dev/docs/notifications/preferences) in the notifications docs.
+
 ```ts title="lib/auth.ts"
 import { inbox } from "@byo-oss/notifications";
 import { type AuthWithContext, support } from "@byo-oss/support";
@@ -88,7 +96,7 @@ Three things to get right:
 - **`auth` and `notify` are closures.** The plugins are built inside `betterAuth({ plugins })`, before `auth` exists, so `auth: () => auth` and `notify: (input) => auth.api.notify(input)` read it later. Passing `auth.api.notify` itself fails at boot. Annotate both closures, as above: a variable that is used inside its own initializer needs the return type written out under `strict`.
 - **Keep `renderSupportNotification` in `render`** (or write your own `render` that returns `null` for events you don't want sent). The default copy reads only the event, never the ticket, and carries `data: { ticketId }`.
 
-Without a channel on the inbox, every entry is in-app only. To email assignments and mentions after 15 minutes unread, give the inbox a channel and name it in the catalog:
+Without a channel on the inbox, every entry is in-app only. To email assignments and mentions, after 15 minutes unread or right away when the person isn't in the app, give the inbox a channel and name it in the catalog:
 
 ```ts title="lib/notifications.ts"
 import { inbox } from "@byo-oss/notifications";
@@ -105,19 +113,38 @@ export const notifications = inbox({
 });
 ```
 
-`emailChannel` is whatever you named the channel. To use the same inbox with other catalogs, spread them: `types: [...supportNotificationTypes({ emailChannel: "mail" }), ...appTypes]`.
+`emailChannel` is whatever you named the channel. The rule keeps notifications' default `sendNowIfAway`: an agent who is away from the app gets the email at once, and everyone else after 15 minutes unread. A delayed email goes out only when the notifications sweep runs, so schedule `auth.api.processDeliveries({})` (or `sweepAll` from `@byo-oss/core`, which runs it with support's own sweep). To use the same inbox with other catalogs, spread them: `types: [...supportNotificationTypes({ emailChannel: "mail" }), ...appTypes]`.
+
+Entries without rules stay in-app even when you set `routes["*"]`, because the entry wins. To send one by email, set `routes[type]` on the inbox. For example, without a support mailer, to email the reply from support after 15 minutes unread:
+
+```ts title="lib/notifications.ts"
+import { inbox } from "@byo-oss/notifications";
+import { mailerChannel } from "@byo-oss/notifications/mailer";
+import { supportNotificationTypes } from "@byo-oss/support/notifications";
+import { wrapsMailer } from "@byo-oss/support/wraps";
+
+export const notifications = inbox({
+  channels: {
+    mail: mailerChannel({ mailer: wrapsMailer({ from: "Acme Support <support@acme.com>" }) }),
+  },
+  types: supportNotificationTypes(),
+  routes: { "support.agent.replied": [{ channel: "mail", ifUnreadAfter: { minutes: 15 } }] },
+});
+```
+
+**Cost.** Support awaits `onEvent` inside the request that wrote the ticket, and the bridge sends one `notify` per agent in turn (each reads the member and writes the notice). A new ticket's response waits for all of them, so the cost grows with the size of your staff. To cut it, pass `recipients` for a smaller set, or pass an `onEvent` that queues the event and runs the bridge's handler from a worker.
 
 Who gets each notice:
 
 | Event | Notice goes to |
 |---|---|
-| `support.ticket.created`, `support.customer.replied` | support's agents: the staff organization's members whose role grants `support: ["read"]` (or accepted by your `isAgent`), read when the event is sent. Sent with the staff organization, so a notice disappears when the agent leaves it. |
+| `support.ticket.created`, `support.customer.replied` | support's agents: the staff organization's members whose role grants `support: ["read"]` (or accepted by your `isAgent`), read when the event is sent. Sent with the staff organization, so a notice disappears when the agent leaves it. Notices to `recipients()` users are sent personally, so they stay. |
 | `support.ticket.assigned`, `support.agent.mentioned` | `event.userId` |
 | `support.agent.replied`, `support.ticket.merged` | the requester (`event.userId`), when there is one |
 | `support.ticket.status_changed` | the requester, only for `to: "solved"` and not when an agent reply caused it (that reply's `support.agent.replied` already says so) |
 | `support.note.added` | nobody |
 
-The person who caused the event never gets a notice about it. Each recipient is sent on its own: one failure doesn't stop the others, and the error goes to `onError(error, { event, userId })`, or `console.error` without it. Pass `recipients(event)` (user ids) when your `authorize` is stricter than support's agent rule or your `isAgent` accepts people outside the staff organization.
+The person who caused the event never gets a notice about it. Each recipient is sent on its own: one failure doesn't stop the others, and the error goes to `onError(error, { event, userId })`, or `console.error` without it. Pass `recipients(event)` (user ids) when your `authorize` is stricter than support's agent rule or your `isAgent` accepts people outside the staff organization. It covers only new tickets and customer replies: assignments, mentions and the notices to the requester always go to `event.userId`. A handler option that isn't a function throws when the handler is built, and a throwing `onError` falls back to `console.error`, so the handler never rejects.
 
 If you need different rules, skip the bridge: build your own handler with `createEventBus` from `@byo-oss/core`, derive staff from your roles' permissions and never from a list of role names, and keep the rules below. The notices the bridge sends are the same ones.
 
