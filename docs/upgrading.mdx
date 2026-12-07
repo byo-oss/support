@@ -7,16 +7,12 @@ order: 3
 
 Each section covers one release, newest first. Read the sections between your current version and the latest. The docs describe the latest published release. Sections marked next describe main, which isn't published yet.
 
-<Next>
-
 ## 0.6.0
 
 Upgrading support from 0.5.x needs no migration. Nothing you use changes. Adopting the notifications bridge does need steps, below. Two additions:
 
 - **`@byo-oss/support/notifications`** is a new entry with `supportNotificationTypes`, `supportNotificationHandler` and `renderSupportNotification`, which turn support's events into `@byo-oss/notifications` notices. It imports nothing from notifications and adds no dependency. To use it you need `@byo-oss/notifications` 0.15.0 or later, and passing its `types` catalog changes routing for every type in the catalog, adds the `notificationPreference` table (re-run `migrate` or `generate` with the same `types`) and turns in-app opt-out into opt-out on every channel for those types. See [Events](/docs/support/events#notifications) and [Upgrading to 0.15](https://byo.dev/docs/notifications/upgrading), which has a step beyond `types`: notifications 0.15 always registers `GET /inbox/preferences` and `POST /inbox/preferences/set`, so add them wherever your app allowlists, classifies or rate-limits plugin routes.
 - **`support.ticket.status_changed` carries `data.messageId`** when an agent reply caused the change (never for a note). An app that sends a notice for both `support.agent.replied` and a solved status change can skip the second.
-
-</Next>
 
 ## 0.5.0
 
