@@ -11,7 +11,8 @@ Add `attachments` and customers and agents can attach files to replies. Agents c
 npm install @aws-sdk/client-s3
 ```
 
-```ts title="lib/auth.ts"
+```ts title="lib/auth.ts" nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import { s3Storage } from "@byo-oss/support/s3";
 
 support({

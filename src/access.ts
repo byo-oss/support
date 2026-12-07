@@ -27,7 +27,7 @@ export type CustomerRole = "requester" | "teammate";
 
 // the organization plugin's own options, so `hasPermission` sees the app's
 // `ac`, `roles`, `creatorRole` and dynamic access control
-function organizationOptions(
+export function organizationOptions(
   ctx: SupportEndpointContext,
 ): OrganizationOptions | undefined {
   const plugin = ctx.context.options.plugins?.find(

@@ -15,7 +15,8 @@ Add a `Mailer` and `email`, and every public agent reply is queued for the reque
 npm install @wraps.dev/email
 ```
 
-```ts title="lib/auth.ts"
+```ts title="lib/auth.ts" nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import { support } from "@byo-oss/support";
 import { wrapsMailer } from "@byo-oss/support/wraps";
 
@@ -56,7 +57,8 @@ Each delivery is a row in `supportDelivery` with its status and the reason it wa
 
 A plugin can't run jobs. Delayed mail, retries, auto-closing solved tickets and pruning stale uploads happen when you call `processSupportDeliveries` from your scheduler, every minute or so. Without it, delayed replies never go out and solved tickets never close. The sweep works without a `mailer` too.
 
-```ts title="app/api/cron/support/route.ts"
+```ts title="app/api/cron/support/route.ts" nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 export async function GET() {
   const result = await auth.api.processSupportDeliveries({});
   return Response.json(result); // { sent, skipped, retrying, failed, hasMore, closed, pruned }
@@ -65,7 +67,8 @@ export async function GET() {
 
 Call it again while `hasMore` is true. If you use several BYO plugins, one route can sweep them all with `@byo-oss/core`:
 
-```ts title="app/api/cron/byo/route.ts"
+```ts title="app/api/cron/byo/route.ts" nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import { sweepAll } from "@byo-oss/core";
 
 export async function GET() {
@@ -147,7 +150,8 @@ Matching is exact and case-sensitive. Wraps takes `receivingDomain` from the mes
 
 Test your own source with `testSupportInboundSource` from `@byo-oss/support/testing`. To test threading end to end without real DNS, sign test mail with a key of your own (`dkimSign` from `mailauth`, say) and serve its public key through `inbound.resolver`:
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 const resolver: DkimResolver = async (name, rrtype) => {
   if (rrtype === "TXT" && name === "test._domainkey.customer.test") return [[`v=DKIM1; k=rsa; p=${publicKey}`]];
   throw Object.assign(new Error(`ENOTFOUND ${name}`), { code: "ENOTFOUND" });

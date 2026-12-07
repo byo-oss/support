@@ -46,7 +46,8 @@ order: 2
 
 `categories` is on by default, so the widget shows the cards from the start. To keep the form as it was, set `categories: false`. To offer your own kinds, pass tags:
 
-```ts title="lib/auth.ts"
+```ts title="lib/auth.ts" nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 support({
   staffOrganizationId,
   categories: ["billing", "bug", "question"],

@@ -439,6 +439,50 @@ describe("the optional entries", () => {
 });
 
 // ---------------------------------------------------------------------------
+// The notifications bridge: no dependency on @byo-oss/notifications
+// ---------------------------------------------------------------------------
+
+describe("the notifications entry", () => {
+  const entries = () => scripts(".", /^notifications\.(?:js|cjs)$/);
+  const isNotifications = (specifier: string) =>
+    packageOf(specifier) === "@byo-oss/notifications";
+
+  it("has an ESM and a CJS build", () => {
+    expect(entries().map((file) => relative(dist, file))).toEqual([
+      "notifications.cjs",
+      "notifications.js",
+    ]);
+  });
+
+  it("reaches no @byo-oss/notifications import, static or dynamic, in the entry or any local chunk", () => {
+    for (const entry of entries()) {
+      const refs = reachable(entry);
+      // the scan sees the bridge's real imports, so an empty result means something
+      expect(
+        refs.map((ref) => ref.specifier),
+        relative(root, entry),
+      ).toContain("@better-auth/core/context");
+      expect(
+        refs.filter((ref) => isNotifications(ref.specifier)).map(describeRef),
+        relative(root, entry),
+      ).toEqual([]);
+    }
+  });
+
+  it("imports no @byo-oss/notifications in its type declarations", () => {
+    assertDist();
+    for (const name of ["notifications.d.ts", "notifications.d.cts"]) {
+      const file = join(dist, name);
+      expect(existsSync(file), `dist/${name} missing`).toBe(true);
+      // as a quoted module specifier: the doc comments may name the package
+      expect(readFileSync(file, "utf8"), name).not.toMatch(
+        /["']@byo-oss\/notifications(?:\/[^"']*)?["']/,
+      );
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // package.json `exports`
 // ---------------------------------------------------------------------------
 
@@ -464,6 +508,7 @@ describe("package.json", () => {
       "./react",
       "./wraps",
       "./s3",
+      "./notifications",
       "./testing",
     ]);
   });

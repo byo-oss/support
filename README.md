@@ -91,7 +91,8 @@ Five steps give you customers opening and following tickets (in-app, with pollin
 
    If your framework's auth config can't be loaded by the CLI, run the same migration from code with `getMigrations` from `better-auth/db/migration`:
 
-   ```ts
+   ```ts nocheck
+   // nocheck: excerpt, it uses names the surrounding steps define
    import { getMigrations } from "better-auth/db/migration";
    import { auth } from "./lib/auth";
 
@@ -117,7 +118,8 @@ Five steps give you customers opening and following tickets (in-app, with pollin
 
 5. **Render the components.** The widget goes at the right end of your header, for signed-in customers; the inbox goes on a staff-only page:
 
-   ```tsx
+   ```tsx nocheck
+   // nocheck: excerpt, it uses names the surrounding steps define
    "use client";
    import { SupportInbox, SupportWidget } from "@byo-oss/support/react";
    import { useRouter } from "next/navigation";
@@ -199,7 +201,8 @@ Boot validation throws a `[@byo-oss/support] …` error for: a `staffOrganizatio
 
 better-auth's `createOrganization` can't set an id, so to give the staff organization a fixed id (to keep in config) create it through the adapter, plus a `member` row that makes someone its owner. Run it once, for example from a seed script:
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 const ctx = await auth.$context;
 const staffOrganizationId = "staff"; // what you pass as staffOrganizationId
 
@@ -222,7 +225,8 @@ The owner role has every `support` action once step 2 is done. The other route i
 - **Customers.** A customer sees a ticket if they are its requester, or it is shared with an organization (`visibility: "organization"`) they are a current member of. A requester who leaves the organization keeps their own tickets; teammates lose the shared ones at once. A teammate can read and reply and upload, nothing else. Only the requester can solve, reopen, rate, share or mark a ticket seen.
 - **Sessions.** `acceptSession` runs first on every session endpoint. The default refuses sessions an admin is impersonating, reads included. Add your own credential rules, for example to refuse API-key or bearer sessions:
 
-  ```ts
+  ```ts nocheck
+  // nocheck: excerpt, it uses names the surrounding steps define
   support({
     acceptSession: ({ session, headers }) =>
       !session.session.impersonatedBy && !headers.get("authorization")?.startsWith("Bearer "),
@@ -250,7 +254,8 @@ The owner role has every `support` action once step 2 is done. The other route i
 - `defaultOpen` sets whether the popover starts open (default: open when `ticketId` is set).
 - `open` and `onOpenChange` control the popover. The launcher, Escape and a click outside call `onOpenChange`, and the panel follows `open`. When your app sets `open` to `true` (not the launcher) while `ticketId` is set, the panel shows that ticket's thread. That is how the same link opens the same ticket again after the user closed the panel: set `open` back to `true`. The launcher reopens wherever the user left off; if your app declines a launcher click (keeps `open` false), its own later `open` still shows `ticketId`'s thread. Set `open` from `onOpenChange` in the same event: an `open` that turns `true` in a later render (after an `await`, in a transition, through a router navigation) counts as your app opening the panel and shows `ticketId`'s thread.
 
-```tsx
+```tsx nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 const [open, setOpen] = useState(Boolean(ticketId));
 <SupportWidget client={authClient} ticketId={ticketId} open={open} onOpenChange={setOpen} />
 ```
@@ -259,7 +264,8 @@ const [open, setOpen] = useState(Boolean(ticketId));
 
 **Customers.** Email links (`ticketPath(id)`) and in-app notifications should open a page with the inline widget, which works at any width and doesn't close on the first click. Pass `onTicketChange` so the URL follows the widget:
 
-```tsx
+```tsx nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 // /help?ticket=<id>, or whatever ticketPath returns
 <SupportWidget
   client={authClient}
@@ -278,7 +284,8 @@ Keep the page and the ticket on one route: a query parameter as above, an option
 
 Render the inbox once, for both `/staff/support` and `/staff/support/:id`: from one route with an optional `:id`, or from a layout route whose child only declares the param. Don't render it from two sibling routes. Moving between siblings unmounts one inbox and mounts another, which loses the search, the filters and the checked rows every time the user opens or closes a ticket. For example, a TanStack Router layout route `/staff/support` with a child `/staff/support/$id` that has no component of its own:
 
-```tsx
+```tsx nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 // routes/staff.support.tsx: renders for /staff/support and /staff/support/<id>
 function StaffSupport() {
   const navigate = useNavigate();
@@ -304,7 +311,8 @@ With Next.js, render the inbox from `app/staff/support/layout.tsx` (a layout sta
 
 On the server, from the staff organization's members:
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import { roles } from "./access"; // step 2
 
 const canRead = (role: string) =>
@@ -318,7 +326,8 @@ const agents = (organization?.members ?? [])
 
 In the browser (a single-page app with no server code of its own), from a staff member's session, with the same `canRead`, or better-auth's `authClient.organization.checkRolePermission({ role, permissions: { support: ["read"] } })` for each of the member's roles when `organizationClient` was given your `ac` and `roles`:
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 const { data } = await authClient.organization.listMembers({
   query: { organizationId: staffOrganizationId, limit: 100 },
 });
@@ -371,7 +380,8 @@ Add a `Mailer` and `email` and every public agent reply is queued for the reques
 npm install @wraps.dev/email
 ```
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import { support } from "@byo-oss/support";
 import { wrapsMailer } from "@byo-oss/support/wraps";
 
@@ -397,7 +407,8 @@ What gets sent:
 
 **Run the sweep on a schedule.** A plugin can't run jobs, so delayed mail, retries, auto-closing solved tickets and pruning stale uploads happen when you call `processSupportDeliveries` from your scheduler, every minute or so. Without it, delayed replies never go out and solved tickets never close (the sweep works without a `mailer` too):
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 // app/api/cron/support/route.ts
 export async function GET() {
   const result = await auth.api.processSupportDeliveries({});
@@ -407,7 +418,8 @@ export async function GET() {
 
 Call it again while `hasMore` is true. If you use several BYO plugins, one route can sweep them all with `@byo-oss/core`:
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import { sweepAll } from "@byo-oss/core";
 
 export async function GET() {
@@ -476,7 +488,8 @@ What the endpoint does with a message:
 
 Test your own source with `testSupportInboundSource` from `@byo-oss/support/testing`. To test threading end to end without real DNS, sign test mail with a key of your own (`dkimSign` from `mailauth`, say) and serve its public key through `inbound.resolver`:
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 const resolver: DkimResolver = async (name, rrtype) => {
   if (rrtype === "TXT" && name === "test._domainkey.customer.test") return [[`v=DKIM1; k=rsa; p=${publicKey}`]];
   throw Object.assign(new Error(`ENOTFOUND ${name}`), { code: "ENOTFOUND" });
@@ -492,7 +505,8 @@ Add `attachments` and customers and agents can attach files to replies, agents c
 npm install @aws-sdk/client-s3
 ```
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import { s3Storage } from "@byo-oss/support/s3";
 
 support({
@@ -521,7 +535,8 @@ Support cleans up after the organization plugin's own endpoints, with no wiring.
 
 For deletes made any other way (a script, an admin tool, a direct database write), call the functions yourself. They run inside a better-auth transaction (`runWithTransaction`) when called in one, and are safe to run again:
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import {
   deleteMemberData,
   deleteOrganizationData,
@@ -540,7 +555,8 @@ await linkSupportRequester(auth, userId); // → { tickets, messages }
 - **An organization is removed outside the organization plugin** and leaves its blobs behind until `deleteOrganizationData` runs.
 - **With `@byo-oss/core`** the fan-out reaches support through its `byo` hooks, so one call cleans every BYO plugin:
 
-  ```ts
+  ```ts nocheck
+  // nocheck: excerpt, it uses names the surrounding steps define
   import { deleteMemberData, deleteOrganizationData } from "@byo-oss/core";
 
   organization({
@@ -566,7 +582,7 @@ Events fire after the write commits. Endpoint writes don't join a caller's trans
 | Event | `userId` | `data` (plus `visibility`) |
 |---|---|---|
 | `support.ticket.created` | requester | `{ ticketId, number, channel }` |
-| `support.ticket.status_changed` | requester | `{ ticketId, from, to }` |
+| `support.ticket.status_changed` | requester | `{ ticketId, from, to }`, plus `messageId` when an agent reply caused the change (never a note) |
 | `support.ticket.assigned` | the new assignee (absent when unassigned) | `{ ticketId, from, to }` |
 | `support.ticket.merged` | requester | `{ ticketId, sourceId, targetId }` (subject is the target) |
 | `support.customer.replied` | requester | `{ ticketId, messageId, channel }` |
@@ -576,84 +592,123 @@ Events fire after the write commits. Endpoint writes don't join a caller's trans
 
 Every event also has `type`, `occurredAt`, `actorId`, `organizationId` (the ticket's, when it has one; left out of events about an internal note, see below) and `subject: { type: "supportTicket", id }`. The `userId` of an account-less requester is absent. A private ticket's events still carry its `organizationId`: consumers that fan out by organization must skip `visibility: "private"`.
 
-Wire them to [`@byo-oss/notifications`](https://github.com/byo-oss/notifications) with `createEventBus` from `@byo-oss/core`. Staff recipients are the staff organization's members whose role grants `support: ["read"]`, read when the event is sent; derive them from your roles' permissions, never from a list of role names:
+Support ships the wiring for [`@byo-oss/notifications`](https://github.com/byo-oss/notifications) as its own entry, `@byo-oss/support/notifications`. It imports nothing from notifications, so support takes no dependency on it. You hand it two things:
+
+- `supportNotificationTypes()` returns the catalog entries (a label, a description and a category per event), for the inbox's `types`. The users' preferences page lists them.
+- `supportNotificationHandler({ auth, notify })` returns the `onEvent` for `support()`. It turns each event into a notice for the right people.
+
+The bridge needs `@byo-oss/notifications` 0.15.0 or later, the release whose inbox takes a `types` catalog. Passing `types` changes the inbox for every type in the catalog, yours included, not only support's:
+
+- A catalog entry's `rules` become that type's default delivery rules, and `routes[type]` overrides them. An entry with no rules is in-app only, and that beats `routes["*"]`, which covers only types without an entry. If a type of yours relied on `routes["*"]`, copy its rules into its entry.
+- A user who turns in-app off for a type that isn't required gets nothing for it on any channel.
+- It adds the `notificationPreference` table. Re-run `migrate` or `generate` with the same `types` in your CLI config.
+
+See [Upgrading to 0.15](https://byo.dev/docs/notifications/upgrading) and [preferences](https://byo.dev/docs/notifications/preferences) in the notifications docs. The upgrade page has a step beyond `types`: 0.15 always registers `GET /inbox/preferences` and `POST /inbox/preferences/set`, with or without a catalog, so add them wherever your app allowlists, classifies or rate-limits plugin routes.
 
 ```ts
-import { createEventBus } from "@byo-oss/core";
-import { roles } from "./access"; // step 2
+// lib/auth.ts
+import { inbox } from "@byo-oss/notifications";
+import { type AuthWithContext, support } from "@byo-oss/support";
+import {
+  renderSupportNotification,
+  supportNotificationHandler,
+  supportNotificationTypes,
+} from "@byo-oss/support/notifications";
+import { betterAuth } from "better-auth";
+import { organization } from "better-auth/plugins/organization";
+import { ac, roles } from "./access";
 
-const staffOrganizationId = process.env.SUPPORT_STAFF_ORGANIZATION_ID!;
-
-// staff-organization members whose role grants support:read, except the actor
-async function supportStaff(exceptUserId?: string | null): Promise<string[]> {
-  const ctx = await auth.$context;
-  const members = await ctx.adapter.findMany<{ userId: string; role: string }>({
-    model: "member",
-    where: [{ field: "organizationId", value: staffOrganizationId }],
-    limit: 1000,
-  });
-  const canRead = (role: string) =>
-    role
-      .split(",") // a member can hold several roles
-      .some((name) => roles[name.trim() as keyof typeof roles]?.authorize({ support: ["read"] }).success);
-  return members.filter((m) => canRead(m.role) && m.userId !== exceptUserId).map((m) => m.userId);
-}
-
-const onEvent = createEventBus([
-  async (event): Promise<void> => {
-    const ticketId = event.subject.id;
-    switch (event.type) {
-      // staff: everyone who can read the queue, except whoever caused the event
-      case "support.ticket.created":
-      case "support.customer.replied": {
-        const title = event.type === "support.ticket.created" ? "New support ticket" : "Customer replied";
-        for (const userId of await supportStaff(event.actorId)) {
-          // the /staff/support layout renders <SupportInbox ticketId={id} /> for /staff/support/:id (see Deep links)
-          await auth.api.notify({
-            body: { userId, type: event.type, title, href: `/staff/support/${ticketId}` },
-          });
-        }
-        break;
-      }
-      // the one agent it is about
-      case "support.agent.mentioned":
-      case "support.ticket.assigned":
-        if (event.userId) {
-          await auth.api.notify({
-            body: {
-              userId: event.userId,
-              type: event.type,
-              title: event.type === "support.agent.mentioned" ? "You were mentioned" : "A ticket was assigned to you",
-              href: `/staff/support/${ticketId}`,
-            },
-          });
-        }
-        break;
-      // the requester, in-app
-      case "support.agent.replied":
-        if (event.userId) {
-          await auth.api.notify({
-            // the help page renders <SupportWidget variant="inline" ticketId={ticket} />
-            body: { userId: event.userId, type: event.type, title: "New reply to your ticket", href: `/help?ticket=${ticketId}` },
-          });
-        }
-        break;
-    }
-  },
+// the notices that go to staff open the staff inbox, the rest open the help page
+const staffEvents = new Set([
+  "support.ticket.created",
+  "support.customer.replied",
+  "support.ticket.assigned",
+  "support.agent.mentioned",
 ]);
 
 export const auth = betterAuth({
-  plugins: [organization({ ac, roles }), support({ staffOrganizationId, onEvent }), inbox()],
+  plugins: [
+    organization({ ac, roles }),
+    inbox({ types: supportNotificationTypes() }),
+    support({
+      staffOrganizationId: process.env.SUPPORT_STAFF_ORGANIZATION_ID,
+      onEvent: supportNotificationHandler({
+        auth: (): AuthWithContext => auth,
+        notify: (input): Promise<unknown> => auth.api.notify(input),
+        // the default copy has no link: ticket paths are your app's
+        render: async (event) => {
+          const notice = await renderSupportNotification(event);
+          if (!notice) return null;
+          const id = event.subject.id;
+          const href = staffEvents.has(event.type) ? `/staff/support/${id}` : `/help?ticket=${id}`;
+          return { ...notice, href };
+        },
+      }),
+    }),
+  ],
 });
 ```
 
-If you use dynamic access control, check the organization's stored roles the same way. If your app already has a notification layer (a catalog of notification types, preferences, digests), route support's events through it instead of calling `notify` directly; the recipient rules below stay the same.
+Three things to get right:
 
-Which events go where:
+- **`onEvent` goes on `support()`**, not on `inbox()`. The inbox's `onEvent` only receives `notifications.*` events.
+- **`auth` and `notify` are closures.** The plugins are built inside `betterAuth({ plugins })`, before `auth` exists, so `auth: () => auth` and `notify: (input) => auth.api.notify(input)` read it later. Passing `auth.api.notify` itself fails at boot. Annotate both closures, as above: a variable that is used inside its own initializer needs the return type written out under `strict`.
+- **Keep `renderSupportNotification` in `render`** (or write your own `render` that returns `null` for events you don't want sent). The default copy reads only the event, never the ticket, and carries `data: { ticketId }`.
 
-- **Staff:** `support.ticket.created`, `support.customer.replied`, `support.ticket.assigned` (to the new assignee) and `support.agent.mentioned` (to the mentioned agent). Notify only members of the staff organization whose role grants `support` actions; read members at send time, so a removed agent stops receiving them.
-- **The requester:** `support.agent.replied`, and `support.ticket.status_changed` if you want to tell them a ticket was solved. Route by `event.userId`.
-- **Never to customers: `support.note.added`.** An internal note has its own event type so that forwarding `support.agent.replied` to customers can't leak one. It carries no `userId` and, like `support.agent.mentioned` with `kind: "note"`, no `organizationId`, so a handler that fans events out to a customer organization has nothing to fan a note out by. Keep it that way in your handler, and send it to staff or nowhere. A test (`src/note-leaks.test.ts`) fails if a note's text, id or files appear in a customer response, an event or an email.
+Without a channel on the inbox, every entry is in-app only. To email assignments and mentions, after 15 minutes unread or at once when the person is away, give the inbox a channel and name it in the catalog:
+
+```ts
+// lib/notifications.ts
+import { inbox } from "@byo-oss/notifications";
+import { mailerChannel } from "@byo-oss/notifications/mailer";
+import { supportNotificationTypes } from "@byo-oss/support/notifications";
+import { wrapsMailer } from "@byo-oss/support/wraps";
+
+// use this in place of inbox({ types: supportNotificationTypes() }) in lib/auth.ts
+export const notifications = inbox({
+  channels: {
+    mail: mailerChannel({ mailer: wrapsMailer({ from: "Acme Support <support@acme.com>" }) }),
+  },
+  types: supportNotificationTypes({ emailChannel: "mail" }),
+});
+```
+
+`emailChannel` is whatever you named the channel. The rule keeps notifications' default `sendNowIfAway`. A person is away when their inbox hasn't polled within notifications' `presenceWindow` (2 minutes by default). `InboxButton` does the polling while it's on the page and the tab is visible, so an agent working in `SupportInbox` on a page without it counts as away. An away person's email is due at once, everyone else's after 15 minutes unread. An email due at once goes out inside `notify` only when better-auth has a background task handler (`advanced: { backgroundTasks: { handler } }`); otherwise it waits for the notifications sweep, like every delayed one. Either way, schedule `auth.api.processDeliveries({})` (or `sweepAll` from `@byo-oss/core`, which runs it with support's own sweep). To use the same inbox with other catalogs, spread them: `types: [...supportNotificationTypes({ emailChannel: "mail" }), ...appTypes]`.
+
+Entries without rules stay in-app even when you set `routes["*"]`, because the entry wins. To send one by email, set `routes[type]` on the inbox. For example, without a support mailer, to email the reply from support after 15 minutes unread, or at once when they're away:
+
+```ts
+import { inbox } from "@byo-oss/notifications";
+import { mailerChannel } from "@byo-oss/notifications/mailer";
+import { supportNotificationTypes } from "@byo-oss/support/notifications";
+import { wrapsMailer } from "@byo-oss/support/wraps";
+
+export const notifications = inbox({
+  channels: {
+    mail: mailerChannel({ mailer: wrapsMailer({ from: "Acme Support <support@acme.com>" }) }),
+  },
+  types: supportNotificationTypes(),
+  routes: { "support.agent.replied": [{ channel: "mail", ifUnreadAfter: { minutes: 15 } }] },
+});
+```
+
+**Cost.** Support awaits `onEvent` inside the request that wrote the ticket, and the bridge sends one `notify` per agent in turn (each reads the agent's membership, reads whether they turned the type off in-app, and writes the notice). A new ticket's response waits for all of them, so the cost grows with the size of your staff. To cut it, pass `recipients` for a smaller set, or pass an `onEvent` that queues the event and runs the bridge's handler from a worker.
+
+Who gets each notice:
+
+| Event | Notice goes to |
+|---|---|
+| `support.ticket.created`, `support.customer.replied` | support's agents: the staff organization's members whose role grants `support: ["read"]` (or accepted by your `isAgent`), read when the event is sent. Sent with the staff organization, so a notice disappears when the agent leaves it. Notices to `recipients()` users are sent personally, so they stay. |
+| `support.ticket.assigned`, `support.agent.mentioned` | `event.userId` |
+| `support.agent.replied`, `support.ticket.merged` | the requester (`event.userId`), when there is one |
+| `support.ticket.status_changed` | the requester, only for `to: "solved"` and not when an agent reply caused it (that reply's `support.agent.replied` already says so) |
+| `support.note.added` | nobody |
+
+The person who caused the event never gets a notice about it. Each recipient is sent on its own: one failure doesn't stop the others, and the error goes to `onError(error, { event, userId })`, or `console.error` without it. Pass `recipients(event)` (user ids) when your `authorize` is stricter than support's agent rule or your `isAgent` accepts people outside the staff organization. It covers only new tickets and customer replies: assignments, mentions and the notices to the requester always go to `event.userId`. An entry that isn't a non-empty string is skipped and reported to `onError` with the value in the message, and a result that isn't an array sends nothing and is reported once. `onError` may be async: it is awaited. A handler option that isn't a function throws when the handler is built, and a throwing or rejecting `onError` falls back to `console.error`, so the handler never rejects.
+
+If you need different rules, skip the bridge: build your own handler with `createEventBus` from `@byo-oss/core`, derive staff from your roles' permissions and never from a list of role names, and keep the rules below. The notices the bridge sends are the same ones.
+
+- **Never to customers: `support.note.added`.** An internal note has its own event type, so that forwarding `support.agent.replied` to customers can't leak one. It carries no `userId` and, like `support.agent.mentioned` with `kind: "note"`, no `organizationId`, so a handler that fans events out to a customer organization has nothing to fan a note out by. Keep it that way in your handler, and send it to staff or nowhere.
 - With a `mailer`, the requester also gets the reply by email. Use the in-app notification as the nudge and leave the email to support.
 
 ## API
@@ -702,7 +757,7 @@ Server-only functions (not endpoints), for your own scripts and hooks:
 | `deleteSupportRequesterData(auth, { email })` | Erases an account-less person → `{ tickets, messages }` |
 | `linkSupportRequester(auth, userId)` | Links a verified user's account-less history → `{ tickets, messages }` |
 
-Also exported from the root: `supportStatements`, `supportRoles`, `SUPPORT_ERROR_CODES`, `SUPPORT_EVENT_TYPES`, `rawRelay`, and the types `SupportOptions`, `SupportEvent`, `Mailer`, `SupportInboundSource`, `SupportStorage`, `DkimResolver` and the rest of the option and response types. From `@byo-oss/support/react`: `SupportWidget`, `SupportInbox`, and the headless hooks `useSupportTickets`, `useSupportTicket`, `useSupportQueue`, `useSupportAgentTicket`, `useSupportCannedReplies` and `useSupportUpload`, with `defaultLabels`, `defaultWidgetLabels` and `defaultInboxLabels`.
+Also exported from the root: `supportStatements`, `supportRoles`, `SUPPORT_ERROR_CODES`, `SUPPORT_EVENT_TYPES`, `rawRelay`, and the types `SupportOptions`, `SupportEvent`, `Mailer`, `SupportInboundSource`, `SupportStorage`, `DkimResolver` and the rest of the option and response types. From `@byo-oss/support/notifications`: `supportNotificationTypes`, `supportNotificationHandler`, `renderSupportNotification`, and the types `NotificationTypeEntry`, `NotifyFn`, `NotifyBody`, `SupportNotificationHandlerOptions`, `SupportNotificationContent` and `SupportNotificationRender`. From `@byo-oss/support/react`: `SupportWidget`, `SupportInbox`, and the headless hooks `useSupportTickets`, `useSupportTicket`, `useSupportQueue`, `useSupportAgentTicket`, `useSupportCannedReplies` and `useSupportUpload`, with `defaultLabels`, `defaultWidgetLabels` and `defaultInboxLabels`.
 
 ### Error codes
 
@@ -845,7 +900,8 @@ There is no recipient column: the address is resolved when the mail is sent.
 
 `exportSupportData(auth, options)` returns all of the package's data, or one organization's, as plain JSON in the schema above, a page at a time. It is server-only; it is not an endpoint.
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import { exportSupportData, type SupportExportPage } from "@byo-oss/support";
 
 let cursor: string | null = null;
@@ -913,6 +969,11 @@ Plain's `importThread` is idempotent, which makes a re-run safe; Front and Help 
 ## Uninstall
 
 Remove `support()` from `betterAuth({ plugins })` (keep `organization()` if you use it), `supportClient()` from your auth client, `SupportWidget`, `SupportInbox` and the hooks from your UI, the cron that calls `processSupportDeliveries`, the inbound route at your mail relay, and the Tailwind `@source` line.
+
+If you wired the notifications bridge, remove the `supportNotificationHandler` from `support({ onEvent })`. The notices already sent stay in your users' inboxes. What happens to the catalog depends on what else the inbox's `types` holds:
+
+- **Other entries stay.** Remove `supportNotificationTypes()` from `types` and deploy. Then, with that updated `auth`, clear the users' saved preferences for the seven support types (`support.ticket.created`, `support.customer.replied`, `support.ticket.assigned`, `support.agent.mentioned`, `support.agent.replied`, `support.ticket.status_changed` and `support.ticket.merged`): call `deleteNotificationPreferences(auth, { type })` from `@byo-oss/notifications` once for each. It refuses a type that is still in the catalog, so remove the entries first.
+- **Support's entries were the only ones.** If you are moving to another tool, first export the opt-outs with `exportNotificationPreferencesData`. Then stop passing `types` to `inbox()` (in your auth config and your CLI config), remove `NotificationPreferences` or `useNotificationPreferences` from your UI, and deploy; only then drop the `notificationPreference` table (deployed code that still passes `types` reads it on every `notify`). Don't call `deleteNotificationPreferences`: without `types` it throws. See [Uninstall](https://byo.dev/docs/notifications/uninstall) in the notifications docs.
 
 Then drop the tables, children before the tables they reference. Use the names your adapter or the `schema` option gave them; the quotes keep the camelCase names (MySQL uses backticks):
 

@@ -1,15 +1,15 @@
 # @byo-oss/support × TanStack Start
 
-TanStack Start + better-auth (SQLite via `node:sqlite`) + `@byo-oss/support`, with an
+TanStack Start + better-auth (SQLite via `node:sqlite`) + `@byo-oss/support` and `@byo-oss/notifications`, with an
 end-to-end suite that proves the wiring: a customer opens a ticket from the inline widget on the
-help page, an agent answers it in the inbox, the customer solves it. Both pages deep-link:
+help page, an agent answers it in the inbox, the customer solves it. The agent is told about the new ticket in a notification inbox, through the bridge in `@byo-oss/support/notifications`. Both pages deep-link:
 `/help?ticket=<id>` and `/inbox/<id>` open that ticket.
 
 Needs Node 22.13+ (for `node:sqlite` and running `.ts` scripts; 22.18+ strips types by default).
 
 ```
 pnpm install
-pnpm migrate     # creates example.db (better-auth + support tables)
+pnpm migrate     # creates example.db (better-auth, support and notifications tables)
 pnpm seed        # staff organization, an agent and a customer
 pnpm dev         # http://localhost:3000
 ```
@@ -21,10 +21,14 @@ Sign in as the customer (`customer@example.dev` / `customer-password-123`), open
 ## Where the pieces are
 
 - `src/lib/access.ts`: `supportStatements` spread into the access control, `supportRoles` into the roles.
-- `src/lib/auth-options.ts`: `organization({ ac, roles })` then `support({ staffOrganizationId, mailer, email })`.
-  Shared with `scripts/migrate.ts` and `scripts/seed.ts`, which run under plain Node.
-- `src/lib/auth.ts`: adds `tanstackStartCookies()` last, for server functions.
-- `src/lib/auth-client.ts`: `supportClient()`.
+- `src/lib/auth-options.ts`: `organization({ ac, roles })`, `inbox({ types: supportNotificationTypes() })`, then
+  `support({ staffOrganizationId, mailer, email, onEvent: supportNotificationHandler(...) })`. The handler sends each
+  support event to the right people as a notice, with an `href` that opens the ticket. The plugins are built before
+  `auth` exists, so the handler reads it through a slot (`bindAuth`, filled by `auth.ts`) typed `AuthWithContext & { api: { notify: NotifyFn } }`,
+  with `NotifyFn` from `@byo-oss/support/notifications`. Shared with `scripts/migrate.ts` and `scripts/seed.ts`, which run under plain Node.
+- `src/lib/auth.ts`: adds `tanstackStartCookies()` last, for server functions, and fills the `bindAuth` slot.
+- `src/lib/auth-client.ts`: `supportClient()` and `inboxClient()`.
+- `src/routes/__root.tsx`: `<InboxButton client={authClient} onNavigate={...} />`, the bell that lists notices and follows their `href`.
 - `src/routes/help.tsx`: `<SupportWidget client={authClient} variant="inline" ticketId={ticket} onTicketChange={...} />` for
   signed-in customers: the panel is rendered in the page, not as a popover.
   `?ticket=<id>` opens that ticket's thread, which is where reply emails link (`ticketPath` in `auth-options.ts`),
@@ -62,8 +66,9 @@ pnpm test:e2e
 ```
 
 The runner starts the app on a free port against a fresh `e2e.db` (migrated and seeded by
-`e2e:serve`). It checks the whole loop: customer signs in and opens a ticket, agent signs in, sees it
-and replies, the agent reloads on `/inbox/<id>` and still sees the thread, the sweep mails the reply,
-the customer sees it, opens `/help?ticket=<id>` and marks the ticket solved from the inline thread.
+`e2e:serve`). It checks the whole loop: customer signs in and opens a ticket, agent signs in and finds
+the new ticket in the notification inbox (the bell), opens it in the support inbox and replies, reloads on
+`/inbox/<id>` and still sees the thread, the sweep mails the reply, the customer sees it, opens
+`/help?ticket=<id>` and marks the ticket solved from the inline thread.
 
 e2e needs Node 22.22.3+ or 24.8+.

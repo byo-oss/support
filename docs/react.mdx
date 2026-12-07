@@ -18,7 +18,8 @@ order: 2
 - `defaultOpen` sets whether the popover starts open. The default is open when `ticketId` is set.
 - `open` and `onOpenChange` control the popover. The launcher, Escape and a click outside call `onOpenChange`, and the panel follows `open`. When your app sets `open` to `true` while `ticketId` is set, the panel shows that ticket's thread. Set `open` from `onOpenChange` in the same event. An `open` that turns `true` in a later render (after an `await`, or through a router navigation) counts as your app opening the panel and shows `ticketId`'s thread.
 
-```tsx
+```tsx nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 const [open, setOpen] = useState(Boolean(ticketId));
 <SupportWidget client={authClient} ticketId={ticketId} open={open} onOpenChange={setOpen} />
 ```
@@ -27,7 +28,8 @@ const [open, setOpen] = useState(Boolean(ticketId));
 
 Email links and in-app notifications should open a page with the inline widget. It works at any width and doesn't close on the first click. Pass `onTicketChange` so the URL follows the widget:
 
-```tsx
+```tsx nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 // /help?ticket=<id>, or whatever ticketPath returns
 <SupportWidget
   client={authClient}
@@ -48,7 +50,8 @@ Render the inbox once, for both `/staff/support` and `/staff/support/:id`: from 
 
 For example, a TanStack Router layout route `/staff/support` with a child `/staff/support/$id` that has no component of its own:
 
-```tsx title="routes/staff.support.tsx"
+```tsx title="routes/staff.support.tsx" nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 // renders for /staff/support and /staff/support/<id>
 function StaffSupport() {
   const navigate = useNavigate();

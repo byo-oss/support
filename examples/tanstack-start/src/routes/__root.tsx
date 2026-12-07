@@ -8,6 +8,7 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { InboxButton } from "@byo-oss/notifications/react";
 import { authClient } from "../lib/auth-client";
 
 export const Route = createRootRoute({
@@ -60,6 +61,7 @@ function RootLayout() {
         <div style={{ marginLeft: "auto", display: "flex", gap: 12 }}>
           {session ? (
             <>
+              <InboxButton client={authClient} onNavigate={(href) => navigate({ href })} />
               <span data-testid="whoami">{session.user.email}</span>
               <button
                 type="button"

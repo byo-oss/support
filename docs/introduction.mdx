@@ -14,7 +14,7 @@ order: 1
 - **Your users, your organizations, your permissions.** Tickets belong to better-auth users. A customer can share a ticket with their organization. Your staff are members of one organization you choose, with roles you control through better-auth's access control. See [Access](/docs/support/access).
 - **One plugin, one migration, two components.** `SupportWidget` for customers, `SupportInbox` for agents, both on headless hooks you can use instead. See [React components](/docs/support/react).
 - **Email when you want it.** Agent replies are mailed to the requester through a `Mailer`, either [Wraps](https://wraps.dev) on your own AWS SES account or your own. Mail sent to your support address opens or continues a ticket, with an aligned-DKIM check. See [Email](/docs/support/email).
-- **Events, not a notification system.** Every change emits an event. Route them to staff and customers through [`@byo-oss/notifications`](https://github.com/byo-oss/notifications) or anything else. See [Events](/docs/support/events).
+- **Events, not a notification system.** Every change emits an event. Route them to staff and customers through [`@byo-oss/notifications`](https://github.com/byo-oss/notifications) with the bridge in `@byo-oss/support/notifications`, or anything else. See [Events](/docs/support/events).
 - **Kinds of support.** The widget asks each customer what kind of help they need: a question, a bug, a feature or a sales question by default. The pick is stored as a tag on the ticket, so agents filter by it like any tag. See [Options](/docs/support/options#categories).
 - **A way out.** `exportSupportData`, a documented schema and a clean uninstall are part of the package. See [Outgrowing this](/docs/support/outgrowing).
 

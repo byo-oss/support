@@ -15,7 +15,8 @@ Support cleans up after the organization plugin's own endpoints, with no wiring.
 
 For deletes made any other way (a script, an admin tool, a direct database write), call the functions yourself. They run inside a better-auth transaction (`runWithTransaction`) when called in one, and they are safe to run again:
 
-```ts
+```ts nocheck
+// nocheck: excerpt, it uses names the surrounding steps define
 import {
   deleteMemberData,
   deleteOrganizationData,
@@ -36,7 +37,8 @@ await linkSupportRequester(auth, userId); // → { tickets, messages }
 - **An organization is removed outside the organization plugin.** It leaves its blobs behind until `deleteOrganizationData` runs.
 - **With `@byo-oss/core`,** the fan-out reaches support through its `byo` hooks, so one call cleans every BYO plugin:
 
-  ```ts title="lib/auth.ts"
+  ```ts title="lib/auth.ts" nocheck
+  // nocheck: excerpt, it uses names the surrounding steps define
   import { deleteMemberData, deleteOrganizationData } from "@byo-oss/core";
 
   organization({
